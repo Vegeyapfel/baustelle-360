@@ -745,7 +745,7 @@ async function oeffneModell({ landung = false } = {}) {
   $('#modell-titel').textContent = daten.projekt;
   $('#modell-unter').textContent = `3D-Hausmodell mit ${standorte.length} Aufnahmestandorten`;
   if (!modell) {
-    const { Hausmodell } = await import('./modell.js?v=bdeb3d081e');
+    const { Hausmodell } = await import('./modell.js?v=3f8dafcbe0');
     let waende = null;
     try { waende = await (await fetch('data/waende.json')).json(); } catch { /* ohne Wände */ }
     modell = new Hausmodell($('#modell-flaeche'), {

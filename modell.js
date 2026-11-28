@@ -417,6 +417,31 @@ export class Hausmodell {
   zeichne() {
     this.renderer.render(this.szene, this.kamera);
     this.labels.render(this.szene, this.kamera);
+    this.entzerren();
+  }
+
+  // Nummernschilder, die sich auf dem Bildschirm überdecken, nach oben staffeln
+  entzerren() {
+    const schilder = [];
+    for (const pin of this.pins.values()) {
+      const el = pin.userData.el;
+      el.style.translate = '';
+      if (!pin.parent?.visible || el.style.opacity === '0') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width) schilder.push({ el, x: r.left + r.width / 2, y: r.top + r.height / 2, b: r.width });
+    }
+    schilder.sort((a, b) => b.y - a.y);
+    const belegt = [];
+    for (const s of schilder) {
+      let versatz = 0;
+      for (let i = 0; i < 6; i++) {
+        const y = s.y + versatz;
+        if (!belegt.some((o) => Math.abs(o.x - s.x) < (o.b + s.b) / 2 - 2 && Math.abs(o.y - y) < 22)) break;
+        versatz -= 24;
+      }
+      if (versatz) s.el.style.translate = `0 ${versatz}px`;
+      belegt.push({ x: s.x, y: s.y + versatz, b: s.b });
+    }
   }
 
   animiere(dauer, fn, ease = leicht, verzoegerung = 0) {
@@ -426,7 +451,7 @@ export class Hausmodell {
         if (beginn === null) beginn = jetzt + verzoegerung;
         const t = Math.min(1, Math.max(0, (jetzt - beginn) / dauer));
         fn(ease(t));
-        if (t >= 1) { this.animationen.delete(a); fertig(); }
+        if (t >= 1) { this.animationen.delete(a); this.neuZeichnen = true; fertig(); }
       };
       this.animationen.add(a);
     });

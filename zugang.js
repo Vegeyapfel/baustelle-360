@@ -83,7 +83,7 @@ async function start() {
   const angemeldet = await nachricht({ typ: 'status' });
   if (!angemeldet) await zeigeAnmeldung(zugang);
   window.rundgangAbmelden = async () => { await nachricht({ typ: 'abmelden' }); location.reload(); };
-  await import('./app.js?v=bdeb3d081e');
+  await import('./app.js?v=3f8dafcbe0');
 }
 
 start();
