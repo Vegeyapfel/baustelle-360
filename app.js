@@ -218,9 +218,22 @@ function wegpunkte(st) {
   const offset = ausrichtung(st);
   if (offset === null) return [];
   const von = position(st);
-  return nachbarn(st).map((n) => {
+  const i = indexVon(st.id);
+  // Kandidaten: Reihenfolge-Nachbarn zuerst, dann nach Entfernung; höchstens 5,
+  // keine zwei in fast gleicher Richtung (sonst überdecken sich die Schilder)
+  const kandidaten = nachbarn(st)
+    .map((n) => ({ n, abstand: planAbstand(von, position(n)), winkel: planWinkel(von, position(n)), folge: Math.abs(indexVon(n.id) - i) === 1 }))
+    .filter((k) => k.folge || k.abstand < 7)
+    .sort((a, b) => (b.folge - a.folge) || (a.abstand - b.abstand));
+  const gewaehlt = [];
+  for (const k of kandidaten) {
+    if (gewaehlt.length >= 5) break;
+    if (gewaehlt.some((g) => Math.abs(normWinkel(g.winkel - k.winkel)) < 0.26)) continue;
+    gewaehlt.push(k);
+  }
+  return gewaehlt.map(({ n, abstand: roh }) => {
     const nach = position(n);
-    const abstand = Math.max(0.6, planAbstand(von, nach));
+    const abstand = Math.max(0.6, roh);
     return {
       id: `nav-${n.id}`,
       position: { yaw: normWinkel(offset + planWinkel(von, nach)), pitch: -Math.min(0.85, Math.max(0.16, Math.atan(1.35 / abstand))) },
