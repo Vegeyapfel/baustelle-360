@@ -221,6 +221,10 @@ async function zeige(index, { ziel = null, blickVon = null, laufen = false } = {
     markers.clearMarkers();
     const startZoom = laufen ? Math.min(100, (ZOOM_START) + 22) : (ziel ? 55 : undefined);
     const optionen = { transition: { speed: laufen ? 520 : 400, rotation: false }, showLoader: false, position: blick, zoom: startZoom };
+    document.body.classList.add('panorama-laedt');
+    const fertig = () => { if (aktuell === index) document.body.classList.remove('panorama-laedt'); };
+    viewer.addEventListener('panorama-loaded', fertig, { once: true });
+    setTimeout(fertig, 15000);
     try {
       await viewer.setPanorama(panorama(neu), optionen);
     } catch (fehler) {
@@ -657,6 +661,50 @@ function richteAus(rahmen, e) {
 }
 
 // ---------------------------------------------------------------------------
+// Link zum aktuellen Standort teilen (Handy: Teilen-Menü, PC: in die Zwischenablage)
+// ---------------------------------------------------------------------------
+async function teileStandort() {
+  const st = standorte[aktuell];
+  const url = `${location.origin}${location.pathname}#${st.id}`;
+  const titel = `Nr. ${st.nr}: ${st.raum} – ${wohnung(st.wohnung).name}`;
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      await navigator.share({ title: titel, url });
+      return;
+    }
+    await navigator.clipboard.writeText(url);
+    meldung('Link zu diesem Standort kopiert');
+  } catch (fehler) {
+    if (fehler?.name === 'AbortError') return;
+    // Ausweg ohne Zwischenablage-Berechtigung: unsichtbares Textfeld kopieren
+    const feld = document.createElement('textarea');
+    feld.value = url;
+    feld.setAttribute('readonly', '');
+    feld.style.cssText = 'position:fixed;left:-9999px;top:0';
+    document.body.append(feld);
+    feld.select();
+    const ok = document.execCommand('copy');
+    feld.remove();
+    meldung(ok ? 'Link zu diesem Standort kopiert' : url);
+  }
+}
+
+function meldung(text) {
+  let el = $('#meldung');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'meldung';
+    el.className = 'meldung';
+    el.setAttribute('role', 'status');
+    document.body.append(el);
+  }
+  el.textContent = text;
+  el.classList.add('sichtbar');
+  clearTimeout(el.timer);
+  el.timer = setTimeout(() => el.classList.remove('sichtbar'), 2200);
+}
+
+// ---------------------------------------------------------------------------
 // Vollbild
 // ---------------------------------------------------------------------------
 const istInstalliert = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
@@ -697,7 +745,7 @@ async function oeffneModell({ landung = false } = {}) {
   $('#modell-titel').textContent = daten.projekt;
   $('#modell-unter').textContent = `3D-Hausmodell mit ${standorte.length} Aufnahmestandorten`;
   if (!modell) {
-    const { Hausmodell } = await import('./modell.js?v=c5feda41dc');
+    const { Hausmodell } = await import('./modell.js?v=bdeb3d081e');
     let waende = null;
     try { waende = await (await fetch('data/waende.json')).json(); } catch { /* ohne Wände */ }
     modell = new Hausmodell($('#modell-flaeche'), {
@@ -758,6 +806,7 @@ function bindeBedienung() {
   // Wo der Browser echtes Vollbild erlaubt (Android, Desktop), wird es zusätzlich angefordert.
   $('#vollbild').addEventListener('click', () => setzeVollbild(!document.body.classList.contains('vollbild')));
   $('#vb-schliessen').addEventListener('click', () => setzeVollbild(false));
+  $('#teilen').addEventListener('click', teileStandort);
   $('#vb-zurueck').addEventListener('click', () => zeige(aktuell - 1));
   $('#vb-weiter').addEventListener('click', () => zeige(aktuell + 1));
   $('#vb-bewegen').addEventListener('click', () => $('#bewegung').click());
