@@ -219,12 +219,18 @@ async function zeige(index, { ziel = null, blickVon = null, laufen = false } = {
     }
     markers.clearMarkers();
     const startZoom = laufen ? Math.min(100, (ZOOM_START) + 22) : (ziel ? 55 : undefined);
-    await viewer.setPanorama(panorama(neu), {
-      transition: { speed: laufen ? 520 : 400, rotation: false },
-      showLoader: false,
-      position: blick,
-      zoom: startZoom,
-    });
+    const optionen = { transition: { speed: laufen ? 520 : 400, rotation: false }, showLoader: false, position: blick, zoom: startZoom };
+    try {
+      await viewer.setPanorama(panorama(neu), optionen);
+    } catch (fehler) {
+      // Abgebrochen, weil schon das nächste Bild gewählt wurde: nichts zu tun
+      if (aktuell !== index || /abort/i.test(String(fehler?.message))) return;
+      // Sonst einmal neu versuchen (z. B. kurze Netzunterbrechung), Fehlermeldung ausblenden
+      await new Promise((ok) => setTimeout(ok, 600));
+      viewer.overlay?.hide();
+      try { await viewer.setPanorama(panorama(neu), { ...optionen, transition: false, showLoader: true }); } catch { return; }
+    }
+    viewer.overlay?.hide();
     setzeMarkierungen();
     if (laufen) viewer.animate({ zoom: ZOOM_START, speed: 650 });
   } else if (ziel) {
@@ -660,7 +666,7 @@ async function oeffneModell({ landung = false } = {}) {
   $('#modell-titel').textContent = daten.projekt;
   $('#modell-unter').textContent = `3D-Hausmodell mit ${standorte.length} Aufnahmestandorten`;
   if (!modell) {
-    const { Hausmodell } = await import('./modell.js?v=800b0533ba');
+    const { Hausmodell } = await import('./modell.js?v=2e1c06c7f5');
     let waende = null;
     try { waende = await (await fetch('data/waende.json')).json(); } catch { /* ohne Wände */ }
     modell = new Hausmodell($('#modell-flaeche'), {
