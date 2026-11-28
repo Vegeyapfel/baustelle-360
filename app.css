@@ -380,3 +380,33 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .modell-ebene span { font-size: 12px; color: var(--bleistift); }
 @media (max-width: 760px) { .modell-ebene { display: none; } }
 .laedt #viewer, .laedt #viewer * { cursor: progress !important; }
+
+/* ---------- Vollbild (auch hochkant auf dem Handy) ---------- */
+.vollbild-steuerung { display: none; }
+body.vollbild #seitenleiste, body.vollbild .leiste { display: none !important; }
+body.vollbild #hauptbereich { position: fixed; inset: 0; height: 100dvh; width: 100vw; z-index: 150; }
+body.vollbild .vollbild-steuerung { display: block; position: absolute; inset: 0; pointer-events: none; z-index: 70; }
+.vollbild-steuerung > * { pointer-events: auto; }
+.vb-knopf {
+  min-width: 46px; height: 46px; padding: 0 14px; border: 0; border-radius: 23px; cursor: pointer;
+  background: rgba(28, 39, 49, .55); color: #fff; font: 600 20px/1 var(--schrift);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.vb-knopf:disabled { opacity: .3; }
+.vb-knopf.an { background: var(--planblau); }
+.vb-schliessen {
+  position: absolute; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); font-size: 18px; padding: 0;
+}
+.vb-ort {
+  position: absolute; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top));
+  max-width: calc(100% - 90px); display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 20px;
+  background: rgba(28, 39, 49, .55); color: #fff; font-size: 14px; pointer-events: none;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.vb-ort b { min-width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; background: #fff; color: var(--tusche); font-size: 13px; }
+.vb-ort span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vb-unten {
+  position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; gap: 10px;
+}
+.vb-bewegen { font-size: 15px; }

@@ -3,11 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Baustellenrundgang</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#1c2731">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Rundgang">
+  <link rel="apple-touch-icon" href="symbol-180.png">
   <link rel="stylesheet" href="vendor/psv/core.css">
   <link rel="stylesheet" href="vendor/psv/markers-plugin.css">
-  <link rel="stylesheet" href="app.css?v=2e1c06c7f5">
+  <link rel="stylesheet" href="app.css?v=c5feda41dc">
   <script type="importmap">
     {
       "imports": {
@@ -68,6 +75,15 @@
   <main id="hauptbereich">
     <div class="bildflaeche">
       <div id="viewer"></div>
+      <div class="vollbild-steuerung" aria-label="Vollbild-Steuerung">
+        <div class="vb-ort"><b id="vb-nr"></b><span id="vb-raum"></span></div>
+        <button class="vb-knopf vb-schliessen" id="vb-schliessen" aria-label="Vollbild beenden">✕</button>
+        <div class="vb-unten">
+          <button class="vb-knopf" id="vb-zurueck" aria-label="Vorheriger Standort">‹</button>
+          <button class="vb-knopf vb-bewegen" id="vb-bewegen" hidden aria-label="Ansicht mit dem Handy mitbewegen">Bewegen</button>
+          <button class="vb-knopf" id="vb-weiter" aria-label="Nächster Standort">›</button>
+        </div>
+      </div>
       <div class="fadenkreuz" aria-hidden="true"></div>
 
       <div class="setz-hinweis" id="setz-hinweis" hidden>Tippe auf die Stelle im Bild, die du markieren willst. <button class="text-knopf" id="setzen-abbrechen">Abbrechen</button></div>
@@ -156,6 +172,6 @@
     </form>
   </div>
 
-  <script type="module" src="zugang.js?v=2e1c06c7f5"></script>
+  <script type="module" src="zugang.js?v=c5feda41dc"></script>
 </body>
 </html>

@@ -147,6 +147,7 @@ function baueViewer() {
   gyroskop.addEventListener('gyroscope-updated', ({ gyroscopeEnabled }) => {
     $('#bewegung').setAttribute('aria-pressed', String(gyroscopeEnabled));
     $('#bewegung').classList.toggle('an', gyroscopeEnabled);
+    aktualisiereVollbildInfo();
   });
 
   viewer.addEventListener('ready', () => { setzeMarkierungen(); aktualisiereBlickkegel(); }, { once: true });
@@ -379,6 +380,7 @@ function aktualisiere() {
   $('#nav-position').textContent = `${aktuell + 1} von ${standorte.length}`;
 
   if (history.replaceState) history.replaceState(null, '', `#${st.id}`);
+  aktualisiereVollbildInfo();
   zeichnePlaene();
   baueRaumListe();
 }
@@ -655,6 +657,35 @@ function richteAus(rahmen, e) {
 }
 
 // ---------------------------------------------------------------------------
+// Vollbild
+// ---------------------------------------------------------------------------
+const istInstalliert = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
+
+function setzeVollbild(an) {
+  document.body.classList.toggle('vollbild', an);
+  if (an && document.fullscreenEnabled && !document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+  } else if (!an && document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  }
+  aktualisiereVollbildInfo();
+  // Panorama an die neue Fläche anpassen
+  requestAnimationFrame(() => viewer?.autoSize());
+  setTimeout(() => viewer?.autoSize(), 350);
+}
+
+function aktualisiereVollbildInfo() {
+  const st = standorte[aktuell];
+  if (!st) return;
+  $('#vb-nr').textContent = st.nr;
+  $('#vb-raum').textContent = st.raum;
+  $('#vb-zurueck').disabled = aktuell === 0;
+  $('#vb-weiter').disabled = aktuell === standorte.length - 1;
+  $('#vb-bewegen').hidden = $('#bewegung').hidden;
+  $('#vb-bewegen').classList.toggle('an', $('#bewegung').classList.contains('an'));
+}
+
+// ---------------------------------------------------------------------------
 // 3D-Hausmodell (wird erst beim ersten Öffnen geladen)
 // ---------------------------------------------------------------------------
 let modell = null;
@@ -666,7 +697,7 @@ async function oeffneModell({ landung = false } = {}) {
   $('#modell-titel').textContent = daten.projekt;
   $('#modell-unter').textContent = `3D-Hausmodell mit ${standorte.length} Aufnahmestandorten`;
   if (!modell) {
-    const { Hausmodell } = await import('./modell.js?v=2e1c06c7f5');
+    const { Hausmodell } = await import('./modell.js?v=c5feda41dc');
     let waende = null;
     try { waende = await (await fetch('data/waende.json')).json(); } catch { /* ohne Wände */ }
     modell = new Hausmodell($('#modell-flaeche'), {
@@ -723,10 +754,15 @@ function bindeBedienung() {
       alert('Die Bewegungssteuerung wurde nicht erlaubt. Auf dem iPhone: Seite neu laden und beim Tippen auf „Bewegen“ den Zugriff auf Bewegung und Ausrichtung erlauben.');
     }
   });
-  if (!document.fullscreenEnabled) $('#vollbild').hidden = true; // z. B. iPhone: kein Vollbild für Webseiten
-  $('#vollbild').addEventListener('click', () => {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else document.documentElement.requestFullscreen?.();
+  // Vollbild: Panorama füllt den ganzen Bildschirm, nur schwebende Knöpfe bleiben.
+  // Wo der Browser echtes Vollbild erlaubt (Android, Desktop), wird es zusätzlich angefordert.
+  $('#vollbild').addEventListener('click', () => setzeVollbild(!document.body.classList.contains('vollbild')));
+  $('#vb-schliessen').addEventListener('click', () => setzeVollbild(false));
+  $('#vb-zurueck').addEventListener('click', () => zeige(aktuell - 1));
+  $('#vb-weiter').addEventListener('click', () => zeige(aktuell + 1));
+  $('#vb-bewegen').addEventListener('click', () => $('#bewegung').click());
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && document.body.classList.contains('vollbild') && !istInstalliert()) setzeVollbild(false);
   });
   $('#bauteile-knopf').addEventListener('click', () => {
     const offen = $('#bauteile').hidden;

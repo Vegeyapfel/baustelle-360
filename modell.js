@@ -54,7 +54,7 @@ export class Hausmodell {
     this.mobil = matchMedia('(pointer: coarse)').matches;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.mobil ? 1.75 : 2));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     this.renderer.setClearColor(FARBEN.hintergrund);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -100,7 +100,7 @@ export class Hausmodell {
     const sonne = new THREE.DirectionalLight(0xffffff, 2.1);
     sonne.position.set(-22, 40, 18);
     sonne.castShadow = true;
-    sonne.shadow.mapSize.set(this.mobil ? 1024 : 2048, this.mobil ? 1024 : 2048);
+    sonne.shadow.mapSize.set(1024, 1024);
     Object.assign(sonne.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 5, far: 110 });
     sonne.shadow.bias = -0.0004;
     sonne.shadow.radius = 4;
@@ -168,7 +168,7 @@ export class Hausmodell {
     }
     planGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     planGeo.rotateX(-Math.PI / 2);
-    const textur = new THREE.TextureLoader().load(`plaene/${g.id}_3d.jpg`, () => this.zeichne());
+    const textur = new THREE.TextureLoader().load(`plaene/${g.id}_3d.jpg`, () => { this.neuZeichnen = true; });
     textur.colorSpace = THREE.SRGBColorSpace;
     textur.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     const plan = new THREE.Mesh(planGeo, merke(new THREE.MeshStandardMaterial({ map: textur, roughness: 0.95, emissive: 0xffffff, emissiveMap: textur, emissiveIntensity: 0.22 })));
@@ -391,15 +391,25 @@ export class Hausmodell {
     if (this.laeuft) return;
     this.laeuft = true;
     let letzte = performance.now();
+    this.neuZeichnen = true;
+    // Nur zeichnen, wenn sich etwas ändert (Animation, Kamerabewegung, Größenänderung) –
+    // spart Grafikkarte und Akku; im Stillstand ruht das Modell vollständig.
     const schritt = (jetzt) => {
       if (!this.laeuft) return;
       const dt = jetzt - letzte; letzte = jetzt;
+      const animiert = this.animationen.size > 0;
       for (const a of [...this.animationen]) a(jetzt, dt);
-      this.steuerung.update();
-      this.zeichne();
+      const bewegt = this.steuerung.update();
+      if (animiert || bewegt || this.neuZeichnen) {
+        this.zeichne();
+        this.neuZeichnen = false;
+      }
       requestAnimationFrame(schritt);
     };
     requestAnimationFrame(schritt);
+    // Langsames Drehen im Leerlauf nach 25 s beenden
+    clearTimeout(this.drehStopp);
+    this.drehStopp = setTimeout(() => { this.steuerung.autoRotate = false; }, 25000);
   }
 
   stop() { this.laeuft = false; }
