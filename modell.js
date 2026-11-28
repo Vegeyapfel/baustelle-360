@@ -9,7 +9,7 @@ const UMRISS = [[2.8, 27.5], [34, 29.5], [42, 3], [95, 19.5], [95, 89.5], [58.5,
 const PLAN_B = 1920 / 137;      // Breite des Planausschnitts in m (137 px je m)
 const PLAN_T = 2797 / 137;      // Tiefe in m
 const EBENE = { eg: 0, og1: 2.90, og2: 5.80, dg: 8.88 };   // Fertigfußboden laut Plan
-const WAND = { eg: 2.55, og1: 2.55, og2: 2.55, dg: 1.35 }; // DG: Kniestock
+const WAND = { eg: 2.5, og1: 2.5, og2: 2.5, dg: 2.0 };    // Wandhöhe im Modell
 const SPREIZUNG = 4.2;          // zusätzlicher Abstand je Geschoss in der Explosionsansicht
 const FARBEN = { hintergrund: 0xeef1f3, platte: 0xf6f7f8, kante: 0x1c2731, glas: 0xd9e4ee, boden: 0xe4e9ed, blau: 0x1f5fae };
 
@@ -33,8 +33,9 @@ function versetze(punkte, d) {
 }
 
 export class Hausmodell {
-  constructor(host, { geschosse, standorte, farbeVon, beiAuswahl }) {
+  constructor(host, { geschosse, standorte, farbeVon, beiAuswahl, waende = null }) {
     this.host = host;
+    this.waende = waende;
     this.standorte = standorte;
     this.farbeVon = farbeVon;
     this.beiAuswahl = beiAuswahl;
@@ -163,15 +164,29 @@ export class Hausmodell {
     plan.receiveShadow = true;
     gruppe.add(plan);
 
-    // Außenwände wie aus Acrylglas, mit feinen Kanten
-    const wandGeo = this.extrudiert(this.form(aussen, innen), WAND[g.id]);
-    const wand = new THREE.Mesh(wandGeo, merke(new THREE.MeshStandardMaterial({
-      color: FARBEN.glas, roughness: 0.25, metalness: 0, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide,
-    }), 0.2));
-    wand.renderOrder = 2;
-    gruppe.add(wand);
-    const wandKante = new THREE.LineSegments(new THREE.EdgesGeometry(wandGeo, 25), merke(new THREE.LineBasicMaterial({ color: FARBEN.kante, transparent: true, opacity: 0.32 }), 0.32));
-    gruppe.add(wandKante);
+    const waende = this.waende?.[g.id];
+    if (waende?.length) {
+      // Echte Wände aus der Archicad-Planmappe: weiße Wandflächen, dunkle Schnittfläche oben (wie im Grundriss)
+      const formen = waende.map((poly) => this.form(poly.map(([x, y]) => welt(x, y))));
+      const wandGeo = this.extrudiert(formen, WAND[g.id]);
+      const schnitt = merke(new THREE.MeshStandardMaterial({ color: 0x46525c, roughness: 0.8 }));
+      const seite = merke(new THREE.MeshStandardMaterial({ color: 0xfafaf8, roughness: 0.82 }));
+      const wand = new THREE.Mesh(wandGeo, [schnitt, seite]);
+      wand.castShadow = true;
+      wand.receiveShadow = true;
+      gruppe.add(wand);
+      const wandKante = new THREE.LineSegments(new THREE.EdgesGeometry(wandGeo, 35), merke(new THREE.LineBasicMaterial({ color: FARBEN.kante, transparent: true, opacity: 0.28 }), 0.28));
+      gruppe.add(wandKante);
+    } else {
+      // Ersatz ohne Wanddaten: Außenwände wie aus Acrylglas
+      const wandGeo = this.extrudiert(this.form(aussen, innen), WAND[g.id]);
+      const wand = new THREE.Mesh(wandGeo, merke(new THREE.MeshStandardMaterial({
+        color: FARBEN.glas, roughness: 0.25, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide,
+      }), 0.2));
+      wand.renderOrder = 2;
+      gruppe.add(wand);
+      gruppe.add(new THREE.LineSegments(new THREE.EdgesGeometry(wandGeo, 25), merke(new THREE.LineBasicMaterial({ color: FARBEN.kante, transparent: true, opacity: 0.32 }), 0.32)));
+    }
 
     // Geschossbeschriftung an der linken Kante
     const schild = document.createElement('div');

@@ -182,12 +182,14 @@ let unterwegs = false;
 async function laufeZu({ ziel, yaw }) {
   if (unterwegs) return;
   unterwegs = true;
+  document.body.classList.add('laedt');
   try {
     const zoom = viewer.getZoomLevel();
     await viewer.animate({ yaw, pitch: -0.08, zoom: Math.min(100, zoom + 30), speed: 520 });
     await zeige(indexVon(ziel), { blickVon: standorte[aktuell], laufen: true });
   } finally {
     unterwegs = false;
+    document.body.classList.remove('laedt');
   }
 }
 
@@ -318,8 +320,22 @@ function bodenmarke(n, yaw, d) {
 
 const kurzRaum = (st) => st.raum.replace(/^\d+\.\d+\s*/, '').split(' / ')[0].split(' – ')[0].replace(/\s*\(.*\)$/, '');
 
+// Vorschaubilder der Nachbarräume vorladen, damit der Wechsel ohne Wartezeit klappt
+const vorgeladen = new Set();
+function ladeNachbarnVor(st) {
+  const ziele = [...nachbarn(st), standorte[indexVon(st.id) + 1], standorte[indexVon(st.id) - 1]].filter(Boolean);
+  for (const n of ziele) {
+    if (vorgeladen.has(n.id)) continue;
+    vorgeladen.add(n.id);
+    const bild = new Image();
+    bild.decoding = 'async';
+    bild.src = `tiles/${n.id}/vorschau.jpg`;
+  }
+}
+
 function setzeMarkierungen() {
   const st = standorte[aktuell];
+  setTimeout(() => ladeNachbarnVor(st), 600);
   markers.setMarkers([
     ...wegpunkte(st),
     ...bearbeitung.markierungen.filter((m) => m.standort === st.id).map((m) => {
@@ -645,10 +661,13 @@ async function oeffneModell({ landung = false } = {}) {
   $('#modell-unter').textContent = `3D-Hausmodell mit ${standorte.length} Aufnahmestandorten`;
   if (!modell) {
     const { Hausmodell } = await import('./modell.js');
+    let waende = null;
+    try { waende = await (await fetch('data/waende.json')).json(); } catch { /* ohne Wände */ }
     modell = new Hausmodell($('#modell-flaeche'), {
       geschosse: daten.geschosse,
       standorte: standorte.map((s) => ({ ...s, plan: position(s) })),
       farbeVon: (s) => wohnung(s.wohnung).farbe,
+      waende,
       beiAuswahl: async (id) => { await zeige(indexVon(id)); schliesseModell(); },
     });
     baueModellGeschosse('alle');
