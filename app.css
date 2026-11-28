@@ -177,6 +177,59 @@ button, input, select, textarea { font: inherit; color: inherit; }
   box-shadow: 0 6px 24px rgba(0, 0, 0, .25);
 }
 
+/* ---------- 3D-Hausmodell ---------- */
+.modell-knopf { margin-top: 10px; display: inline-flex; align-items: center; gap: 7px; }
+#modell {
+  position: fixed; inset: 0; z-index: 300; background: var(--papier);
+  opacity: 0; transition: opacity .45s ease;
+}
+#modell.sichtbar { opacity: 1; }
+#modell-flaeche { position: absolute; inset: 0; }
+#modell-flaeche canvas { display: block; }
+.modell-labels { position: absolute; inset: 0; touch-action: none; }
+.modell-kopf {
+  position: absolute; left: 24px; right: 24px; top: 20px; display: flex; align-items: flex-start;
+  justify-content: space-between; gap: 16px; pointer-events: none;
+}
+.modell-kopf > * { pointer-events: auto; }
+.modell-kopf h2 { margin: 0; font-size: clamp(22px, 3.2vw, 38px); font-weight: 600; font-stretch: 85%; letter-spacing: -0.02em; line-height: 1.05; }
+.modell-kopf p { margin: 6px 0 0; color: var(--bleistift); font-size: 15px; }
+.modell-geschosse {
+  position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; gap: 4px;
+  padding: 5px; background: var(--weiss); border: 1px solid var(--linie); border-radius: 6px;
+  box-shadow: 0 8px 30px rgba(28, 39, 49, .12);
+}
+.modell-geschoss {
+  border: 0; background: none; padding: 9px 16px; border-radius: 4px; cursor: pointer; font-weight: 600;
+  color: var(--bleistift); white-space: nowrap;
+}
+.modell-geschoss:hover { color: var(--tusche); background: var(--papier); }
+.modell-geschoss.aktiv { background: var(--tusche); color: var(--weiss); }
+.modell-hinweis {
+  position: absolute; left: 24px; bottom: 34px; margin: 0; max-width: 240px; color: var(--bleistift); font-size: 13px;
+}
+.modell-pin {
+  display: inline-flex; align-items: center; gap: 0; padding: 0; height: 24px; border-radius: 12px;
+  border: 2px solid var(--farbe); background: var(--weiss); color: var(--tusche); cursor: pointer;
+  font: 700 11.5px/1 var(--schrift); box-shadow: 0 2px 8px rgba(28, 39, 49, .25);
+  transition: opacity .3s, transform .2s;
+}
+.modell-pin .nr { min-width: 20px; padding: 0 5px; text-align: center; }
+.modell-pin .name {
+  max-width: 0; overflow: hidden; white-space: nowrap; font-weight: 600; font-size: 12.5px;
+  transition: max-width .25s ease, padding .25s ease;
+}
+.modell-pin:hover, .modell-pin:focus-visible { z-index: 10; transform: translateY(-2px); }
+.modell-pin:hover .name, .modell-pin:focus-visible .name { max-width: 260px; padding-right: 9px; }
+.modell-pin.aktiv { background: var(--planblau); border-color: var(--planblau); color: var(--weiss); }
+@media (max-width: 760px) {
+  .modell-kopf { left: 14px; right: 14px; top: 12px; }
+  .modell-kopf p { font-size: 13px; }
+  .modell-geschosse { bottom: 14px; left: 10px; right: 10px; transform: none; overflow-x: auto; }
+  .modell-geschoss { padding: 9px 11px; }
+  .modell-hinweis { display: none; }
+}
+
 /* Anmeldung (Online-Fassung) */
 .anmeldung { position: fixed; inset: 0; z-index: 500; background: var(--papier); display: grid; place-items: center; padding: 20px; }
 .anmeldung-karte {
@@ -227,6 +280,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
   background: var(--tusche); color: var(--weiss); font-size: 12.5px;
 }
 .wegpunkt:hover .wegpunkt-nr { background: var(--weiss); color: var(--planblau); }
+.wegpunkt-tuer .wegpunkt-text::after { content: " ›"; color: var(--planblau); }
+.wegpunkt-tuer:hover .wegpunkt-text::after { color: var(--weiss); }
+.bodenmarke { cursor: pointer; }
+.bodenmarke:hover { fill: rgba(31, 95, 174, .6) !important; }
 
 /* Markierungen im Panorama */
 .mk {
@@ -315,3 +372,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+.modell-ebene {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 1px; pointer-events: none;
+  font-family: var(--schrift); color: var(--tusche); transform: translateX(-60%); transition: opacity .3s;
+}
+.modell-ebene b { font-size: 15px; font-weight: 600; }
+.modell-ebene span { font-size: 12px; color: var(--bleistift); }
+@media (max-width: 760px) { .modell-ebene { display: none; } }

@@ -15,6 +15,7 @@ const GEWERKE = [
   { id: 'mangel', name: 'Mangel / Klärung', farbe: '#c2185b' },
   { id: 'sonstiges', name: 'Sonstiges', farbe: '#7d8790' },
 ];
+const ZOOM_START = 10;
 const GEWERK = Object.fromEntries(GEWERKE.map((k) => [k.id, k]));
 const SPRACHE = {
   zoom: 'Zoom', zoomOut: 'Verkleinern', zoomIn: 'Vergrößern',
@@ -103,6 +104,7 @@ async function start() {
   baueMarkierungsListe();
   bindeBedienung();
   aktualisiere();
+  if (ausAdresse < 0) oeffneModell({ landung: true });
   window.addEventListener('resize', passePlaeneAn);
 }
 
@@ -130,7 +132,7 @@ function baueViewer() {
     navbar: false,
     minFov: 8,
     maxFov: 110,
-    defaultZoomLvl: 10,
+    defaultZoomLvl: ZOOM_START,
     mousewheelCtrlKey: false,
     touchmoveTwoFingers: false,
     lang: SPRACHE,
@@ -168,82 +170,150 @@ function baueViewer() {
     });
   });
   markers.addEventListener('select-marker', ({ marker }) => {
-    if (marker.data?.ziel) { zeige(indexVon(marker.data.ziel), { blickVon: standorte[aktuell] }); return; }
+    if (marker.data?.ziel) { laufeZu(marker.data); return; }
     if (!kannSpeichern) return;
     const m = bearbeitung.markierungen.find((x) => x.id === marker.id);
     if (m) oeffneMarkierungsDialog({ neu: false, markierung: { ...m } });
   });
 }
 
-async function zeige(index, { ziel = null, blickVon = null } = {}) {
+// „Hingehen“: zum Wegpunkt drehen und hineinzoomen, dann überblenden und im neuen Bild ankommen
+let unterwegs = false;
+async function laufeZu({ ziel, yaw }) {
+  if (unterwegs) return;
+  unterwegs = true;
+  try {
+    const zoom = viewer.getZoomLevel();
+    await viewer.animate({ yaw, pitch: -0.08, zoom: Math.min(100, zoom + 30), speed: 520 });
+    await zeige(indexVon(ziel), { blickVon: standorte[aktuell], laufen: true });
+  } finally {
+    unterwegs = false;
+  }
+}
+
+async function zeige(index, { ziel = null, blickVon = null, laufen = false } = {}) {
   if (index < 0 || index >= standorte.length) return;
   const wechsel = index !== aktuell;
   const vorher = standorte[aktuell];
+  const neu = standorte[index];
   aktuell = index;
-  planGeschoss = standorte[index].geschoss;
+  planGeschoss = neu.geschoss;
   aktualisiere();
   if (wechsel) {
-    // Blickrichtung im Plan beibehalten, wenn beide Bilder ausgerichtet sind
     let blick;
     const altOffset = ausrichtung(vorher);
-    const neuOffset = ausrichtung(standorte[index]);
+    const neuOffset = ausrichtung(neu);
+    const rueckTuer = tuerZu(neu, vorher);
     if (ziel) blick = { yaw: ziel.yaw, pitch: ziel.pitch };
-    else if (altOffset !== null && neuOffset !== null) {
+    else if (neuOffset !== null && (altOffset !== null || blickVon) && vorher.geschoss === neu.geschoss) {
+      // Blickrichtung im Plan beibehalten bzw. in Laufrichtung ankommen
       const planRichtung = blickVon
-        ? planWinkel(position(blickVon), position(standorte[index]))
+        ? planWinkel(position(blickVon), position(neu))
         : viewer.getPosition().yaw - altOffset;
       blick = { yaw: normWinkel(neuOffset + planRichtung), pitch: 0 };
+    } else if (rueckTuer !== null && blickVon) {
+      // Durch eine Tür gekommen: mit dem Rücken zur Tür in den Raum schauen
+      blick = { yaw: normWinkel(rueckTuer + Math.PI), pitch: 0 };
     }
     markers.clearMarkers();
-    await viewer.setPanorama(panorama(standorte[index]), {
-      transition: { speed: 400, rotation: false },
+    const startZoom = laufen ? Math.min(100, (ZOOM_START) + 22) : (ziel ? 55 : undefined);
+    await viewer.setPanorama(panorama(neu), {
+      transition: { speed: laufen ? 520 : 400, rotation: false },
       showLoader: false,
       position: blick,
-      zoom: ziel ? 55 : undefined,
+      zoom: startZoom,
     });
     setzeMarkierungen();
+    if (laufen) viewer.animate({ zoom: ZOOM_START, speed: 650 });
   } else if (ziel) {
     viewer.animate({ yaw: ziel.yaw, pitch: ziel.pitch, zoom: 55, speed: 700 });
   }
 }
 
-// Nachbarn, zu denen man aus dem aktuellen Bild direkt springen kann
-function nachbarn(st) {
-  const i = indexVon(st.id);
-  return standorte.filter((s, j) => s.id !== st.id && s.geschoss === st.geschoss
-    && (s.wohnung === st.wohnung || Math.abs(j - i) === 1));
+// Panorama-Winkel (Bogenmaß) der Tür, durch die man von st nach ziel geht – oder null
+function tuerZu(st, ziel) {
+  const t = (st.tueren || []).find(([, ziele]) => ziele.includes(ziel.nr))
+    || (gleicherBereich(st, ziel) ? (st.tueren || []).find(([, ziele]) => ziele.includes('*')) : null);
+  return t ? (t[0] - 180) * Math.PI / 180 : null;
 }
+
+function gleicherBereich(a, b) {
+  return a.geschoss === b.geschoss && (a.wohnung === b.wohnung || Math.abs(indexVon(a.id) - indexVon(b.id)) === 1);
+}
+
+// Nachbarn: gleiche Wohnung und gleiches Geschoss, Reihenfolge-Nachbarn und alles, was über eine Tür/Treppe erreichbar ist
+function nachbarn(st) {
+  const ueberTuer = new Set((st.tueren || []).flatMap(([, ziele]) => ziele.filter((z) => z !== '*')));
+  return standorte.filter((s) => s.id !== st.id && (gleicherBereich(st, s) || ueberTuer.has(s.nr)));
+}
+
+const KAMERA_HOEHE = 1.4; // m – Höhe der Kamera über dem Boden (Selfie-Stick)
 
 function wegpunkte(st) {
   const offset = ausrichtung(st);
-  if (offset === null) return [];
   const von = position(st);
   const i = indexVon(st.id);
-  // Kandidaten: Reihenfolge-Nachbarn zuerst, dann nach Entfernung; höchstens 5,
-  // keine zwei in fast gleicher Richtung (sonst überdecken sich die Schilder)
-  const kandidaten = nachbarn(st)
-    .map((n) => ({ n, abstand: planAbstand(von, position(n)), winkel: planWinkel(von, position(n)), folge: Math.abs(indexVon(n.id) - i) === 1 }))
-    .filter((k) => k.folge || k.abstand < 7)
-    .sort((a, b) => (b.folge - a.folge) || (a.abstand - b.abstand));
+  const tuerMarken = new Map();   // Tür-Winkel -> Anzahl bereits gestapelter Schilder
+  const direkt = [];
+  const ergebnis = [];
+  for (const n of nachbarn(st)) {
+    const tuer = tuerZu(st, n);
+    if (tuer !== null) {
+      const stapel = tuerMarken.get(tuer) || 0;
+      tuerMarken.set(tuer, stapel + 1);
+      ergebnis.push(schild(n, tuer, -0.02 - stapel * 0.11, true));
+    } else if (offset !== null && n.geschoss === st.geschoss) {
+      const abstand = planAbstand(von, position(n));
+      const folge = Math.abs(indexVon(n.id) - i) === 1;
+      if (folge || abstand < 7) direkt.push({ n, abstand, winkel: planWinkel(von, position(n)), folge });
+    }
+  }
+  // Direkte Wegpunkte (offene Räume): höchstens 5, keine zwei in fast gleicher Richtung
+  direkt.sort((a, b) => (b.folge - a.folge) || (a.abstand - b.abstand));
   const gewaehlt = [];
-  for (const k of kandidaten) {
-    if (gewaehlt.length >= 5) break;
+  for (const k of direkt) {
+    if (gewaehlt.length + ergebnis.length >= 6) break;
     if (gewaehlt.some((g) => Math.abs(normWinkel(g.winkel - k.winkel)) < 0.26)) continue;
     gewaehlt.push(k);
   }
-  return gewaehlt.map(({ n, abstand: roh }) => {
-    const nach = position(n);
-    const abstand = Math.max(0.6, roh);
-    return {
-      id: `nav-${n.id}`,
-      position: { yaw: normWinkel(offset + planWinkel(von, nach)), pitch: -Math.min(0.85, Math.max(0.16, Math.atan(1.35 / abstand))) },
-      html: `<div class="wegpunkt"><span class="wegpunkt-nr">${n.nr}</span><span class="wegpunkt-text">${esc(kurzRaum(n))}</span></div>`,
-      size: { width: 160, height: 40 },
-      anchor: 'center center',
-      zIndex: 5,
-      data: { ziel: n.id },
-    };
-  });
+  for (const { n, abstand, winkel } of gewaehlt) {
+    const yaw = normWinkel(offset + winkel);
+    const d = Math.max(1.2, Math.min(abstand, 6));
+    ergebnis.push(bodenmarke(n, yaw, d));
+    ergebnis.push(schild(n, yaw, -Math.atan(KAMERA_HOEHE / d) + 0.075, false));
+  }
+  return ergebnis;
+}
+
+function schild(n, yaw, pitch, tuer) {
+  return {
+    id: `nav-${n.id}`,
+    position: { yaw, pitch },
+    html: `<div class="wegpunkt${tuer ? ' wegpunkt-tuer' : ''}"><span class="wegpunkt-nr">${n.nr}</span><span class="wegpunkt-text">${esc(kurzRaum(n))}${n.geschoss !== standorte[aktuell].geschoss ? ` · ${esc(geschoss(n.geschoss).kurz)}` : ''}</span></div>`,
+    size: { width: 190, height: 40 },
+    anchor: 'center center',
+    zIndex: 6,
+    data: { ziel: n.id, yaw },
+  };
+}
+
+// Ellipse auf dem Boden, perspektivisch richtig (Kreis mit 0,35 m Radius in Abstand d)
+function bodenmarke(n, yaw, d) {
+  const punkte = [];
+  for (let k = 0; k < 28; k++) {
+    const a = (k / 28) * Math.PI * 2;
+    const vor = d + 0.35 * Math.cos(a);
+    const seit = 0.35 * Math.sin(a);
+    punkte.push([yaw + Math.atan2(seit, vor), -Math.atan(KAMERA_HOEHE / Math.hypot(vor, seit))]);
+  }
+  return {
+    id: `nav-boden-${n.id}`,
+    polygon: punkte,
+    svgStyle: { fill: 'rgba(255,255,255,0.28)', stroke: 'rgba(255,255,255,0.95)', strokeWidth: '2.5px' },
+    className: 'bodenmarke',
+    zIndex: 4,
+    data: { ziel: n.id, yaw },
+  };
 }
 
 const kurzRaum = (st) => st.raum.replace(/^\d+\.\d+\s*/, '').split(' / ')[0].split(' – ')[0].replace(/\s*\(.*\)$/, '');
@@ -563,10 +633,59 @@ function richteAus(rahmen, e) {
 }
 
 // ---------------------------------------------------------------------------
+// 3D-Hausmodell (wird erst beim ersten Öffnen geladen)
+// ---------------------------------------------------------------------------
+let modell = null;
+
+async function oeffneModell({ landung = false } = {}) {
+  const ebene = $('#modell');
+  ebene.hidden = false;
+  requestAnimationFrame(() => ebene.classList.add('sichtbar'));
+  $('#modell-titel').textContent = daten.projekt;
+  $('#modell-unter').textContent = `3D-Hausmodell mit ${standorte.length} Aufnahmestandorten`;
+  if (!modell) {
+    const { Hausmodell } = await import('./modell.js');
+    modell = new Hausmodell($('#modell-flaeche'), {
+      geschosse: daten.geschosse,
+      standorte: standorte.map((s) => ({ ...s, plan: position(s) })),
+      farbeVon: (s) => wohnung(s.wohnung).farbe,
+      beiAuswahl: async (id) => { await zeige(indexVon(id)); schliesseModell(); },
+    });
+    baueModellGeschosse('alle');
+    await modell.auftritt(landung ? null : standorte[aktuell].id);
+  } else {
+    modell.start();
+    modell.markiere(standorte[aktuell].id);
+    baueModellGeschosse(standorte[aktuell].geschoss);
+    modell.zeigeGeschoss(standorte[aktuell].geschoss);
+  }
+}
+
+function schliesseModell() {
+  const ebene = $('#modell');
+  ebene.classList.remove('sichtbar');
+  setTimeout(() => { ebene.hidden = true; modell?.stop(); }, 450);
+}
+
+function baueModellGeschosse(aktiv) {
+  const knoepfe = [{ id: 'alle', kurz: 'Ganzes Haus' }, ...daten.geschosse];
+  $('#modell-geschosse').innerHTML = knoepfe.map((g) =>
+    `<button class="modell-geschoss${g.id === aktiv ? ' aktiv' : ''}" data-geschoss="${g.id}">${esc(g.kurz)}</button>`).join('');
+}
+
+// ---------------------------------------------------------------------------
 // Bedienung
 // ---------------------------------------------------------------------------
 function bindeBedienung() {
   $('#vorheriger').addEventListener('click', () => zeige(aktuell - 1));
+  $('#modell-oeffnen').addEventListener('click', () => oeffneModell());
+  $('#modell-schliessen').addEventListener('click', schliesseModell);
+  $('#modell-geschosse').addEventListener('click', (e) => {
+    const k = e.target.closest('.modell-geschoss');
+    if (!k || !modell) return;
+    baueModellGeschosse(k.dataset.geschoss);
+    modell.zeigeGeschoss(k.dataset.geschoss);
+  });
   $('#naechster').addEventListener('click', () => zeige(aktuell + 1));
   $('#zoom-rein').addEventListener('click', () => viewer.zoomIn(15));
   $('#zoom-raus').addEventListener('click', () => viewer.zoomOut(15));

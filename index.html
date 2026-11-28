@@ -22,6 +22,10 @@
     <header class="kopf">
       <h1 id="projekt-titel">Baustellenrundgang</h1>
       <p id="begehung-titel"></p>
+      <button class="knopf modell-knopf" id="modell-oeffnen">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2 2.5 6v8L10 18l7.5-4V6L10 2Zm0 0v8m0 0 7.5-4M10 10 2.5 6M10 10v8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        3D-Haus
+      </button>
     </header>
 
     <div class="geschosse" id="geschoss-auswahl" role="tablist" aria-label="Geschoss"></div>
@@ -102,6 +106,19 @@
       </div>
     </div>
   </main>
+
+  <section id="modell" hidden aria-label="3D-Hausmodell">
+    <div id="modell-flaeche"></div>
+    <header class="modell-kopf">
+      <div>
+        <h2 id="modell-titel">Hausmodell</h2>
+        <p id="modell-unter"></p>
+      </div>
+      <button class="knopf knopf-haupt" id="modell-schliessen">Zum Rundgang</button>
+    </header>
+    <nav class="modell-geschosse" id="modell-geschosse" aria-label="Geschoss wählen"></nav>
+    <p class="modell-hinweis" id="modell-hinweis">Ziehen zum Drehen, scrollen zum Zoomen. Einen Punkt antippen, um hineinzugehen.</p>
+  </section>
 
   <div class="dialog-hintergrund" id="plan-gross" hidden>
     <div class="plan-gross-fenster">
