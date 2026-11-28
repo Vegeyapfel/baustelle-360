@@ -5,12 +5,20 @@ import { OrbitControls } from './vendor/three/addons/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from './vendor/three/addons/CSS2DRenderer.js';
 
 // Gebäudeumriss (Außenkante) in Prozent des Planausschnitts, aus dem EG-Grundriss abgenommen
+const UMRISS_OG = [[2.8, 27.5], [34, 29.5], [42, 3], [95, 19.5], [95, 89.5], [2.8, 89.5]];
+// Im EG zusätzlich der kleine Vorbau für den Hauseingang
 const UMRISS = [[2.8, 27.5], [34, 29.5], [42, 3], [95, 19.5], [95, 89.5], [58.5, 89.5], [58.5, 97], [35.5, 97], [35.5, 89.5], [2.8, 89.5]];
+const umrissVon = (id) => (id === 'eg' ? UMRISS : UMRISS_OG);
+// Balkone auf der Straßenseite (EG, 1. OG, 2. OG), links 2,75 × 1,60 m, rechts 3,50 × 2,00 m – in Prozent des Plans
+const BALKONE = [[8, 88.8, 28.5, 96.6], [68, 88.8, 93, 98.6]];
+const VORDACH = [33.5, 88.8, 61, 97.5];
+// Satteldach: First parallel zur Straßenseite, Traufe am Kniestock, First ca. 5 m über DG-Fußboden
+const DACH = { firstY: 54, traufe: 1.4, first: 5.05 };
 const PLAN_B = 1920 / 137;      // Breite des Planausschnitts in m (137 px je m)
 const PLAN_T = 2797 / 137;      // Tiefe in m
 const EBENE = { eg: 0, og1: 2.90, og2: 5.80, dg: 8.88 };   // Fertigfußboden laut Plan
-const WAND = { eg: 2.5, og1: 2.5, og2: 2.5, dg: 2.0 };    // Wandhöhe im Modell
-const SPREIZUNG = 4.2;          // zusätzlicher Abstand je Geschoss in der Explosionsansicht
+const WAND = { eg: 2.5, og1: 2.5, og2: 2.5, dg: 1.4 };    // Wandhöhe im Modell (DG: Kniestock)
+const SPREIZUNG = 6.2;          // zusätzlicher Abstand je Geschoss in der Explosionsansicht
 const FARBEN = { hintergrund: 0xeef1f3, platte: 0xf6f7f8, kante: 0x1c2731, glas: 0xd9e4ee, boden: 0xe4e9ed, blau: 0x1f5fae };
 
 const welt = (nx, ny) => new THREE.Vector2((nx - 0.5) * PLAN_B, (ny - 0.5) * PLAN_T);
@@ -66,7 +74,7 @@ export class Hausmodell {
     this.steuerung.enableDamping = true;
     this.steuerung.dampingFactor = 0.08;
     this.steuerung.minDistance = 7;
-    this.steuerung.maxDistance = 95;
+    this.steuerung.maxDistance = 120;
     this.steuerung.maxPolarAngle = Math.PI * 0.48;
     this.steuerung.autoRotateSpeed = 0.55;
     this.steuerung.target.set(0, 9, 0);
@@ -78,6 +86,9 @@ export class Hausmodell {
     for (const g of geschosse) this.geschoss(g);
     this.pins = new Map();
     for (const st of standorte) this.pin(st);
+    for (const id of ['eg', 'og1', 'og2']) if (this.geschosse[id]) for (const b of BALKONE) this.balkon(this.geschosse[id], b);
+    if (this.geschosse.eg) this.vordach(this.geschosse.eg);
+    if (this.geschosse.dg) this.dach(this.geschosse.dg);
 
     new ResizeObserver(() => this.groesse()).observe(host);
     this.groesse();
@@ -131,7 +142,7 @@ export class Hausmodell {
   geschoss(g) {
     const gruppe = new THREE.Group();
     gruppe.userData = { id: g.id, basis: EBENE[g.id], materialien: [] };
-    const aussen = UMRISS.map(([x, y]) => welt(x / 100, y / 100));
+    const aussen = umrissVon(g.id).map(([x, y]) => welt(x / 100, y / 100));
     const innen = versetze(aussen, 0.32);
     const merke = (mat, basis = 1) => { mat.userData.basis = basis; gruppe.userData.materialien.push(mat); return mat; };
 
@@ -202,6 +213,130 @@ export class Hausmodell {
     gruppe.position.y = EBENE[g.id];
     this.szene.add(gruppe);
     this.geschosse[g.id] = gruppe;
+  }
+
+  // ---------------------------------------------------------------- Balkone, Vordach, Dach
+  rechteck([x0, y0, x1, y1]) {
+    return [welt(x0 / 100, y0 / 100), welt(x1 / 100, y0 / 100), welt(x1 / 100, y1 / 100), welt(x0 / 100, y1 / 100)];
+  }
+
+  balkon(gruppe, masse) {
+    const merke = (m, basis = 1) => { m.userData.basis = basis; gruppe.userData.materialien.push(m); return m; };
+    const ecken = this.rechteck(masse);
+    const platte = new THREE.Mesh(this.extrudiert(this.form(ecken), 0.18), merke(new THREE.MeshStandardMaterial({ color: 0xe9ecee, roughness: 0.8 })));
+    platte.position.y = -0.2;
+    platte.castShadow = true;
+    platte.receiveShadow = true;
+    gruppe.add(platte);
+    // Geländer: Handlauf und Stäbe an den drei freien Seiten (a, b an der Fassade)
+    const [a, b, c, d] = ecken;
+    const seiten = [[b, c], [c, d], [d, a]];
+    const metall = merke(new THREE.MeshStandardMaterial({ color: 0x2e3a44, roughness: 0.5, metalness: 0.3 }));
+    const zahl = seiten.reduce((n, [p, q]) => n + Math.ceil(p.distanceTo(q) / 0.13), 0);
+    const staebe = new THREE.InstancedMesh(new THREE.BoxGeometry(0.025, 1.0, 0.025), metall, zahl);
+    const m4 = new THREE.Matrix4();
+    let i = 0;
+    for (const [p, q] of seiten) {
+      const n = Math.ceil(p.distanceTo(q) / 0.13);
+      for (let k = 0; k < n; k++) {
+        const t = k / n;
+        m4.makeTranslation(p.x + (q.x - p.x) * t, 0.5, p.y + (q.y - p.y) * t);
+        staebe.setMatrixAt(i++, m4);
+      }
+      const lauf = new THREE.Mesh(new THREE.BoxGeometry(p.distanceTo(q), 0.05, 0.06), metall);
+      lauf.position.set((p.x + q.x) / 2, 1.02, (p.y + q.y) / 2);
+      lauf.rotation.y = -Math.atan2(q.y - p.y, q.x - p.x);
+      lauf.castShadow = true;
+      gruppe.add(lauf);
+    }
+    staebe.castShadow = true;
+    gruppe.add(staebe);
+  }
+
+  vordach(gruppe) {
+    const mat = new THREE.MeshStandardMaterial({ color: 0xdfe3e6, roughness: 0.7 });
+    mat.userData.basis = 1;
+    gruppe.userData.materialien.push(mat);
+    const dach = new THREE.Mesh(this.extrudiert(this.form(this.rechteck(VORDACH)), 0.14), mat);
+    dach.position.y = 2.72;
+    dach.castShadow = true;
+    gruppe.add(dach);
+  }
+
+  dach(gruppe) {
+    const fuss = UMRISS_OG.map(([x, y]) => welt(x / 100, y / 100));
+    const zFirst = welt(0, DACH.firstY / 100).y;
+    const zVorne = welt(0, 89.5 / 100).y;
+    const zHinten = welt(0, 19.5 / 100).y;
+    const hoehe = (z) => {
+      const tiefe = z >= zFirst ? zVorne - zFirst : zFirst - zHinten;
+      return Math.max(DACH.traufe, DACH.first - (DACH.first - DACH.traufe) * Math.abs(z - zFirst) / tiefe);
+    };
+    // Grundfläche an der Firstlinie teilen, damit jede Dachseite eben bleibt
+    const teile = (poly, vorne) => {
+      const erg = [];
+      const drin = (p) => (vorne ? p.y >= zFirst : p.y <= zFirst);
+      for (let i = 0; i < poly.length; i++) {
+        const p = poly[i];
+        const q = poly[(i + 1) % poly.length];
+        if (drin(p)) erg.push(p);
+        if (drin(p) !== drin(q)) {
+          const t = (zFirst - p.y) / (q.y - p.y);
+          erg.push(new THREE.Vector2(p.x + (q.x - p.x) * t, zFirst));
+        }
+      }
+      return erg;
+    };
+    const flaechen = [];
+    const giebel = [];
+    for (const vorne of [true, false]) {
+      const poly = teile(fuss, vorne);
+      for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(poly, [])) {
+        for (const p of [poly[a], poly[b], poly[c]]) flaechen.push(p.x, hoehe(p.y), p.y);
+      }
+      // senkrechte Giebelflächen zwischen Kniestock und Dachfläche
+      for (let i = 0; i < poly.length; i++) {
+        const p = poly[i];
+        const q = poly[(i + 1) % poly.length];
+        const hp = hoehe(p.y);
+        const hq = hoehe(q.y);
+        if (hp - DACH.traufe < 0.02 && hq - DACH.traufe < 0.02) continue;
+        if (Math.abs(p.y - zFirst) < 1e-6 && Math.abs(q.y - zFirst) < 1e-6) continue;
+        giebel.push(p.x, DACH.traufe, p.y, q.x, DACH.traufe, q.y, q.x, hq, q.y, p.x, DACH.traufe, p.y, q.x, hq, q.y, p.x, hp, p.y);
+      }
+    }
+    const geo = (werte) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(werte, 3));
+      g.computeVertexNormals();
+      return g;
+    };
+    const dach = new THREE.Group();
+    const ziegel = new THREE.MeshStandardMaterial({ color: 0x4c5660, roughness: 0.55, side: THREE.DoubleSide, transparent: true, opacity: 0.94 });
+    const wand = new THREE.MeshStandardMaterial({ color: 0xf3f3f1, roughness: 0.85, side: THREE.DoubleSide, transparent: true, opacity: 0.97 });
+    const flaeche = new THREE.Mesh(geo(flaechen), ziegel);
+    flaeche.castShadow = true;
+    const giebelMesh = new THREE.Mesh(geo(giebel), wand);
+    giebelMesh.castShadow = true;
+    const kante = new THREE.LineSegments(new THREE.EdgesGeometry(flaeche.geometry, 20), new THREE.LineBasicMaterial({ color: 0x1c2731, transparent: true, opacity: 0.5 }));
+    dach.add(flaeche, giebelMesh, kante);
+    dach.userData.materialien = [ziegel, wand, kante.material];
+    for (const m of dach.userData.materialien) m.userData.basis = m.opacity;
+    gruppe.add(dach);
+    this.dachGruppe = dach;
+  }
+
+  // Dach ein- und ausblenden; beim Ausblenden hebt es sich ab
+  dachDeckkraft(wert) {
+    const d = this.dachGruppe;
+    if (!d) return;
+    for (const m of d.userData.materialien) {
+      m.opacity = m.userData.basis * wert;
+      m.depthWrite = wert > 0.95;
+    }
+    d.position.y = (1 - wert) * 5;
+    d.visible = wert > 0.01;
+    d.userData.wert = wert;
   }
 
   pin(st) {
@@ -329,13 +464,15 @@ export class Hausmodell {
     const reihe = Object.keys(this.geschosse);
     reihe.forEach((id) => { this.geschosse[id].position.y = ziel[id].y - 9; this.deckkraft(this.geschosse[id], 0); });
     for (const pin of this.pins.values()) pin.scale.setScalar(0.001);
-    this.kamera.position.set(58, 66, 82);
-    this.steuerung.target.set(0, 9, 0);
-    const flug = this.flug(this.mobil ? new THREE.Vector3(40, 44, 62) : new THREE.Vector3(32, 36, 42), new THREE.Vector3(0, 10.5, 0), 2600);
+    this.dachDeckkraft(0);
+    this.kamera.position.set(62, 84, 90);
+    this.steuerung.target.set(0, 12, 0);
+    const flug = this.flug(this.mobil ? new THREE.Vector3(46, 66, 76) : new THREE.Vector3(40, 56, 56), new THREE.Vector3(0, 12.5, 0), 2600);
     await Promise.all(reihe.map((id, i) => this.animiere(1100, (t) => {
       this.geschosse[id].position.y = ziel[id].y - 9 * (1 - t);
       this.deckkraft(this.geschosse[id], t);
     }, leicht, 250 + i * 220)));
+    const dachAuf = this.animiere(1000, (t) => this.dachDeckkraft(t), weich);
     await Promise.all([...this.pins.values()].map((pin, i) => this.animiere(420, (t) => pin.scale.setScalar(Math.max(0.001, t)), (t) => {
       const c = 1.70158; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); // leichtes Überschwingen
     }, i * 18)));
@@ -358,12 +495,15 @@ export class Hausmodell {
         this.deckkraft(gruppe, d);
       }, weich);
     });
-    const blickY = fokus === 'alle' ? 10.5 : ziel[fokus].y + 1;
+    const blickY = fokus === 'alle' ? 12.5 : ziel[fokus].y + 1;
     const richtung = this.kamera.position.clone().sub(this.steuerung.target).setY(0).normalize();
-    const abstand = fokus === 'alle' ? (this.mobil ? 66 : 53) : (this.mobil ? 34 : 27);
-    const hoehe = fokus === 'alle' ? 25 : 19;
+    const abstand = fokus === 'alle' ? (this.mobil ? 78 : 68) : (this.mobil ? 32 : 24);
+    const hoehe = fokus === 'alle' ? 44 : 24;
     const flug = this.flug(new THREE.Vector3(0, blickY, 0).add(richtung.multiplyScalar(abstand)).setY(blickY + hoehe), new THREE.Vector3(0, blickY, 0), 1100);
-    await Promise.all([...anim, flug]);
+    const d0 = this.dachGruppe?.userData.wert ?? 1;
+    const d1 = fokus === 'alle' ? 1 : 0;
+    const dachAnim = this.animiere(800, (t) => this.dachDeckkraft(d0 + (d1 - d0) * t), weich);
+    await Promise.all([...anim, flug, dachAnim]);
   }
 
   markiere(id) {

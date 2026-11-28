@@ -660,7 +660,7 @@ async function oeffneModell({ landung = false } = {}) {
   $('#modell-titel').textContent = daten.projekt;
   $('#modell-unter').textContent = `3D-Hausmodell mit ${standorte.length} Aufnahmestandorten`;
   if (!modell) {
-    const { Hausmodell } = await import('./modell.js');
+    const { Hausmodell } = await import('./modell.js?v=800b0533ba');
     let waende = null;
     try { waende = await (await fetch('data/waende.json')).json(); } catch { /* ohne Wände */ }
     modell = new Hausmodell($('#modell-flaeche'), {
@@ -670,6 +670,7 @@ async function oeffneModell({ landung = false } = {}) {
       waende,
       beiAuswahl: async (id) => { await zeige(indexVon(id)); schliesseModell(); },
     });
+    window.rundgang.modell = modell;
     baueModellGeschosse('alle');
     await modell.auftritt(landung ? null : standorte[aktuell].id);
   } else {
