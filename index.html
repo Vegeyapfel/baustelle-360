@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Baustellenrundgang</title>
+  <link rel="stylesheet" href="vendor/psv/core.css">
+  <link rel="stylesheet" href="vendor/psv/markers-plugin.css">
+  <link rel="stylesheet" href="app.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "@photo-sphere-viewer/core": "./vendor/psv/core.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <aside id="seitenleiste">
+    <header class="kopf">
+      <h1 id="projekt-titel">Baustellenrundgang</h1>
+      <p id="begehung-titel"></p>
+    </header>
+
+    <div class="geschosse" id="geschoss-auswahl" role="tablist" aria-label="Geschoss"></div>
+
+    <div class="plan-box" id="plan-klein-box">
+      <div class="plan-rahmen" id="plan-klein">
+        <img class="plan-bild" alt="Grundriss">
+        <div class="plan-punkte"></div>
+      </div>
+      <button class="plan-gross-knopf" id="plan-gross-oeffnen" title="Grundriss vergrößern" aria-label="Grundriss vergrößern">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M12 3h5v5M8 17H3v-5M17 3l-6 6M3 17l6-6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+      </button>
+    </div>
+
+    <div class="umschalter" role="tablist">
+      <button class="umschalter-knopf aktiv" data-ansicht="raeume">Räume</button>
+      <button class="umschalter-knopf" data-ansicht="markierungen">Markierungen <span id="markierungen-anzahl"></span></button>
+    </div>
+
+    <div class="liste" id="standort-liste"></div>
+
+    <div class="liste" id="markierung-bereich" hidden>
+      <input type="search" id="markierung-suche" placeholder="Suchen, z. B. Herd oder Leerrohr">
+      <div class="kategorie-filter" id="kategorie-filter"></div>
+      <div id="markierung-liste"></div>
+      <p class="leer" id="markierung-leer">Noch keine Markierungen. Öffne einen Raum und tippe unten auf <b>Markierung setzen</b>.</p>
+    </div>
+
+    <footer class="fuss">
+      <label class="schalter"><input type="checkbox" id="bearbeiten-schalter"> Plan bearbeiten</label>
+      <p class="bearbeiten-hinweis" id="bearbeiten-hinweis" hidden>
+        Punkt ziehen: Standort verschieben.<br>
+        Bildmitte auf eine Tür oder ein Fenster drehen und dieselbe Stelle im Plan antippen: Blickrichtung ausrichten.
+      </p>
+      <span id="speicher-status" class="speicher-status"></span>
+      <button id="speichern-knopf" class="knopf" hidden>Als Datei herunterladen</button>
+    </footer>
+  </aside>
+
+  <main id="hauptbereich">
+    <div class="bildflaeche">
+      <div id="viewer"></div>
+      <div class="fadenkreuz" aria-hidden="true"></div>
+
+      <div class="setz-hinweis" id="setz-hinweis" hidden>Tippe auf die Stelle im Bild, die du markieren willst. <button class="text-knopf" id="setzen-abbrechen">Abbrechen</button></div>
+
+      <div class="bauteile" id="bauteile" hidden>
+        <h2>Im Bild zu sehen</h2>
+        <ul id="bauteile-liste"></ul>
+      </div>
+    </div>
+
+    <div class="leiste">
+      <div class="ort">
+        <div class="ort-nr" id="ort-nr"></div>
+        <div class="ort-text">
+          <div class="ort-raum" id="ort-raum"></div>
+          <div class="ort-detail" id="ort-detail"></div>
+        </div>
+        <button class="knopf knopf-leise" id="bauteile-knopf" aria-expanded="false">Im Bild</button>
+      </div>
+      <div class="blaettern">
+        <button class="knopf" id="vorheriger" aria-label="Vorheriger Standort">‹ Zurück</button>
+        <span class="position" id="nav-position"></span>
+        <button class="knopf" id="naechster" aria-label="Nächster Standort">Weiter ›</button>
+      </div>
+      <div class="werkzeuge">
+        <button class="knopf knopf-rund" id="zoom-raus" aria-label="Verkleinern" title="Verkleinern">−</button>
+        <button class="knopf knopf-rund" id="zoom-rein" aria-label="Vergrößern" title="Vergrößern">+</button>
+        <button class="knopf knopf-bewegung" id="bewegung" hidden aria-pressed="false" title="Ansicht mit dem Handy mitbewegen">
+          <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="6" y="2.5" width="8" height="15" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2.5 7.5a8 8 0 0 0 0 5M17.5 7.5a8 8 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+          <span>Bewegen</span>
+        </button>
+        <button class="knopf knopf-rund" id="vollbild" aria-label="Vollbild" title="Vollbild">
+          <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M3 8V3h5M17 8V3h-5M3 12v5h5M17 12v5h-5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+        </button>
+        <button class="knopf knopf-haupt" id="markierung-setzen">Markierung setzen</button>
+      </div>
+    </div>
+  </main>
+
+  <div class="dialog-hintergrund" id="plan-gross" hidden>
+    <div class="plan-gross-fenster">
+      <div class="plan-gross-kopf">
+        <div class="geschosse" id="geschoss-auswahl-gross"></div>
+        <button class="knopf" id="plan-gross-schliessen">Schließen</button>
+      </div>
+      <div class="plan-box plan-gross-flaeche" id="plan-gross-box">
+        <div class="plan-rahmen" id="plan-gross-rahmen">
+          <img class="plan-bild" alt="Grundriss groß">
+          <div class="plan-punkte"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dialog-hintergrund" id="markierung-dialog" hidden>
+    <form class="dialog" id="markierung-formular">
+      <h2 id="markierung-dialog-titel">Markierung</h2>
+      <label>Gewerk
+        <select id="markierung-kategorie"></select>
+      </label>
+      <label>Bezeichnung
+        <input id="markierung-titel" required maxlength="80" placeholder="z. B. Herdanschluss 400 V">
+      </label>
+      <label>Notiz (optional)
+        <textarea id="markierung-text" rows="3" maxlength="1000" placeholder="z. B. Leerrohr senkrecht, ca. 30 cm links der Tür"></textarea>
+      </label>
+      <div class="dialog-knoepfe">
+        <button type="button" class="knopf knopf-gefahr" id="markierung-loeschen" hidden>Löschen</button>
+        <span class="abstand"></span>
+        <button type="button" class="knopf" id="markierung-abbrechen">Abbrechen</button>
+        <button type="submit" class="knopf knopf-haupt">Speichern</button>
+      </div>
+    </form>
+  </div>
+
+  <script type="module" src="zugang.js"></script>
+</body>
+</html>

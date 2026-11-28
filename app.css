@@ -1,0 +1,317 @@
+/* Gestaltung angelehnt an die Planmappe: Papiergrau, Tusche, Planblau, DIN-Schrift (Bahnschrift) */
+:root {
+  --papier: #eef1f3;
+  --weiss: #ffffff;
+  --tusche: #1c2731;
+  --bleistift: #5d6973;
+  --linie: #d3d9de;
+  --planblau: #1f5fae;
+  --planblau-hell: #e3ecf7;
+  --rot: #c23b30;
+  --seite: 344px;
+  --schrift: "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--schrift);
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--tusche);
+  background: var(--papier);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { display: flex; }
+button, input, select, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--planblau); outline-offset: 2px; }
+
+/* ---------- Seitenleiste ---------- */
+#seitenleiste {
+  width: var(--seite);
+  flex: 0 0 var(--seite);
+  display: flex;
+  flex-direction: column;
+  background: var(--papier);
+  border-right: 1px solid var(--linie);
+  min-height: 0;
+}
+.kopf { padding: 18px 18px 12px; }
+.kopf h1 { margin: 0; font-size: 19px; font-weight: 600; font-stretch: 90%; letter-spacing: -0.01em; line-height: 1.2; }
+.kopf p { margin: 3px 0 0; color: var(--bleistift); font-size: 13.5px; }
+
+.geschosse { display: flex; gap: 0; padding: 0 18px 10px; }
+.geschoss-knopf {
+  flex: 1; padding: 7px 0 6px; background: none; border: 0; border-bottom: 2px solid var(--linie);
+  cursor: pointer; font-weight: 600; font-size: 14px; color: var(--bleistift);
+}
+.geschoss-knopf:hover { color: var(--tusche); }
+.geschoss-knopf.aktiv { color: var(--planblau); border-bottom-color: var(--planblau); }
+
+/* ---------- Grundriss ---------- */
+.plan-box { position: relative; display: grid; place-items: center; background: var(--weiss); overflow: hidden; }
+#plan-klein-box { margin: 0 18px; height: clamp(260px, 46vh, 520px); flex: 0 0 auto; border: 1px solid var(--linie); border-radius: 3px; }
+.plan-rahmen { position: relative; user-select: none; touch-action: none; }
+.plan-rahmen .plan-bild { width: 100%; height: 100%; display: block; -webkit-user-drag: none; }
+.plan-punkte { position: absolute; inset: 0; pointer-events: none; }
+.plan-punkt {
+  position: absolute; width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; border-radius: 50%;
+  background: var(--weiss); color: var(--farbe); border: 2px solid var(--farbe);
+  font-size: 10.5px; font-weight: 700; display: grid; place-items: center;
+  cursor: pointer; pointer-events: auto;
+}
+.plan-punkt:hover { background: var(--farbe); color: var(--weiss); z-index: 3; }
+.plan-punkt.aktiv {
+  width: 25px; height: 25px; margin: -12.5px 0 0 -12.5px; font-size: 12px; z-index: 4;
+  background: var(--planblau); border-color: var(--planblau); color: var(--weiss);
+  box-shadow: 0 0 0 4px rgba(31, 95, 174, .22);
+}
+.bearbeiten .plan-punkt { cursor: grab; }
+.bearbeiten .plan-punkt.zieht { cursor: grabbing; }
+.plan-gross-knopf {
+  position: absolute; right: 6px; top: 6px; width: 30px; height: 30px; border-radius: 3px;
+  border: 1px solid var(--linie); background: var(--weiss); color: var(--tusche); cursor: pointer;
+  display: grid; place-items: center;
+}
+
+/* ---------- Räume / Markierungen ---------- */
+.umschalter { display: flex; gap: 18px; padding: 14px 18px 4px; }
+.umschalter-knopf {
+  padding: 0 0 3px; background: none; border: 0; border-bottom: 2px solid transparent;
+  cursor: pointer; font-weight: 600; color: var(--bleistift);
+}
+.umschalter-knopf.aktiv { color: var(--tusche); border-bottom-color: var(--tusche); }
+#markierungen-anzahl { font-weight: 400; }
+
+.liste { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 6px 10px 14px; min-height: 0; }
+.wohnung-kopf {
+  display: flex; align-items: baseline; gap: 8px; padding: 12px 8px 4px; font-weight: 600; font-size: 14px;
+}
+.wohnung-kopf::before {
+  content: ""; align-self: center; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--farbe);
+}
+.wohnung-kopf span { color: var(--bleistift); font-weight: 400; font-size: 13px; }
+.eintrag {
+  display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: center; width: 100%;
+  padding: 5px 8px; border: 0; border-radius: 3px; background: none; cursor: pointer; text-align: left;
+}
+.eintrag:hover { background: var(--weiss); }
+.eintrag.aktiv { background: var(--planblau-hell); }
+.eintrag img { width: 74px; height: 37px; object-fit: cover; border-radius: 2px; background: var(--linie); display: block; }
+.eintrag .raum { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eintrag .raum b { color: var(--bleistift); font-weight: 400; margin-right: 6px; }
+.eintrag.aktiv .raum b { color: var(--planblau); }
+.eintrag .klein { color: var(--bleistift); font-size: 13px; }
+
+#markierung-suche {
+  width: 100%; margin: 4px 0 8px; padding: 8px 10px; border-radius: 3px; border: 1px solid var(--linie); background: var(--weiss);
+}
+.kategorie-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.kat-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 7px; border-radius: 3px; cursor: pointer;
+  border: 1px solid var(--linie); background: var(--weiss); font-size: 13px;
+}
+.kat-chip::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--farbe); }
+.kat-chip.aus { background: none; color: var(--bleistift); }
+.kat-chip.aus::before { background: none; border: 1.5px solid var(--farbe); width: 6px; height: 6px; }
+.markierung-eintrag { grid-template-columns: 14px 1fr; align-items: start; }
+.markierung-eintrag .punkt { width: 11px; height: 11px; border-radius: 50%; background: var(--farbe); margin-top: 5px; }
+.leer { color: var(--bleistift); padding: 0 8px; font-size: 14px; }
+
+.fuss {
+  border-top: 1px solid var(--linie); padding: 10px 18px 12px; display: flex; flex-wrap: wrap;
+  align-items: center; gap: 6px 12px;
+}
+.schalter { display: flex; align-items: center; gap: 7px; color: var(--bleistift); cursor: pointer; font-size: 13.5px; }
+.speicher-status { color: var(--bleistift); font-size: 13px; }
+
+/* ---------- Knöpfe ---------- */
+.knopf {
+  padding: 7px 13px; border-radius: 3px; border: 1px solid var(--linie); background: var(--weiss);
+  cursor: pointer; font-weight: 600; white-space: nowrap; line-height: 1.2;
+}
+.knopf:hover { border-color: var(--bleistift); }
+.knopf:disabled { opacity: .35; cursor: default; border-color: var(--linie); }
+.knopf-haupt { background: var(--planblau); border-color: var(--planblau); color: var(--weiss); }
+.knopf-haupt:hover { background: #184c8c; border-color: #184c8c; }
+.knopf-haupt.an { background: var(--tusche); border-color: var(--tusche); }
+.knopf-leise { border-color: transparent; background: none; color: var(--planblau); padding-inline: 8px; }
+.knopf-leise:hover, .knopf-leise[aria-expanded="true"] { background: var(--planblau-hell); border-color: transparent; }
+.knopf-rund { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; font-size: 18px; }
+.knopf-gefahr { color: var(--rot); }
+.text-knopf { background: none; border: 0; padding: 0; margin-left: 8px; font-weight: 600; text-decoration: underline; cursor: pointer; color: inherit; }
+
+/* ---------- Bildbereich ---------- */
+#hauptbereich { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bildflaeche { position: relative; flex: 1; min-height: 0; }
+#viewer { position: absolute; inset: 0; }
+.setzen #viewer, .setzen #viewer * { cursor: crosshair !important; }
+
+.leiste {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px;
+  padding: 10px 16px; background: var(--weiss); border-top: 1px solid var(--linie);
+}
+.ort { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ort-nr {
+  flex: 0 0 auto; min-width: 42px; height: 42px; padding: 0 6px; border-radius: 3px; display: grid; place-items: center;
+  background: var(--tusche); color: var(--weiss); font-size: 20px; font-weight: 700; font-stretch: 90%;
+}
+.ort-text { min-width: 0; }
+.ort-raum { font-size: 18px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ort-detail { color: var(--bleistift); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vermutet { color: #9a6a00; }
+.blaettern { display: flex; align-items: center; gap: 8px; }
+.position { color: var(--bleistift); white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 52px; text-align: center; font-size: 14px; }
+.werkzeuge { display: flex; gap: 6px; justify-content: flex-end; }
+
+.bauteile {
+  position: absolute; left: 16px; bottom: 12px; z-index: 60; width: min(420px, calc(100% - 32px));
+  background: var(--weiss); border: 1px solid var(--linie); border-radius: 3px; padding: 12px 16px 6px;
+  box-shadow: 0 6px 24px rgba(28, 39, 49, .18);
+}
+.bauteile h2 { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--bleistift); }
+.bauteile ul { margin: 0; padding: 0 0 6px 18px; }
+.bauteile li { margin-bottom: 4px; }
+
+.setz-hinweis {
+  position: absolute; left: 50%; top: 16px; transform: translateX(-50%); z-index: 60;
+  background: var(--tusche); color: var(--weiss); padding: 9px 16px; border-radius: 3px; font-size: 14.5px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .25);
+}
+
+/* Anmeldung (Online-Fassung) */
+.anmeldung { position: fixed; inset: 0; z-index: 500; background: var(--papier); display: grid; place-items: center; padding: 20px; }
+.anmeldung-karte {
+  width: min(380px, 100%); background: var(--weiss); border: 1px solid var(--linie); border-radius: 4px;
+  padding: 24px; display: flex; flex-direction: column; gap: 12px;
+}
+.anmeldung-karte h1 { margin: 0; font-size: 21px; font-weight: 600; }
+.anmeldung-karte p { margin: 0; color: var(--bleistift); }
+.anmeldung-karte label { display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; color: var(--bleistift); }
+.anmeldung-karte input { background: var(--weiss); padding: 10px 12px; border: 1px solid var(--linie); border-radius: 3px; font-size: 16px; color: var(--tusche); }
+.anmeldung-karte .knopf { padding: 10px; font-size: 15px; }
+.anmeldung-fehler { color: var(--rot) !important; }
+.anmeldung-klein { font-size: 12.5px; }
+.kopf { position: relative; }
+.abmelden { position: absolute; right: 18px; top: 20px; font-size: 13px; color: var(--bleistift); }
+
+/* Blickkegel im Plan */
+.blickkegel {
+  position: absolute; width: 150px; height: 150px; pointer-events: none; z-index: 2;
+  transform-origin: 50% 50%; overflow: visible;
+}
+.blickkegel path { fill: rgba(31, 95, 174, .22); stroke: rgba(31, 95, 174, .7); stroke-width: 1.5; }
+#plan-gross-rahmen .blickkegel { width: 260px; height: 260px; }
+
+/* Bearbeiten */
+.bearbeiten-hinweis { flex-basis: 100%; margin: 0; color: var(--bleistift); font-size: 13px; line-height: 1.45; }
+.fadenkreuz { display: none; }
+.bearbeiten .fadenkreuz {
+  display: block; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px;
+  margin: -17px 0 0 -17px; pointer-events: none; z-index: 40;
+  background:
+    linear-gradient(var(--weiss), var(--weiss)) center / 2px 100% no-repeat,
+    linear-gradient(var(--weiss), var(--weiss)) center / 100% 2px no-repeat;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, .9));
+}
+.bearbeiten #plan-klein-box { cursor: crosshair; }
+
+/* Wegpunkte zu den Nachbarräumen */
+.wegpunkt {
+  display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 4px; margin: 4px auto;
+  border-radius: 16px; background: rgba(255, 255, 255, .92); color: var(--tusche); cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .45); font-family: var(--schrift); font-size: 14px; font-weight: 600;
+  white-space: nowrap; position: relative; left: 50%; transform: translateX(-50%);
+}
+.wegpunkt:hover { background: var(--planblau); color: var(--weiss); }
+.wegpunkt-nr {
+  min-width: 24px; height: 24px; padding: 0 5px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--tusche); color: var(--weiss); font-size: 12.5px;
+}
+.wegpunkt:hover .wegpunkt-nr { background: var(--weiss); color: var(--planblau); }
+
+/* Markierungen im Panorama */
+.mk {
+  width: 24px; height: 24px; border-radius: 50%; background: var(--farbe); border: 3px solid var(--weiss);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, .55); cursor: pointer;
+}
+.psv-tooltip { font-family: var(--schrift); }
+.psv-tooltip-content b { display: block; font-size: 15px; }
+
+/* ---------- Dialoge ---------- */
+.dialog-hintergrund {
+  position: fixed; inset: 0; z-index: 200; background: rgba(28, 39, 49, .55);
+  display: grid; place-items: center; padding: 20px;
+}
+.dialog {
+  width: min(440px, 100%); background: var(--weiss); border-radius: 4px; padding: 20px;
+  display: flex; flex-direction: column; gap: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, .3);
+}
+.dialog h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.dialog label { display: flex; flex-direction: column; gap: 5px; color: var(--bleistift); font-size: 13.5px; }
+.dialog input, .dialog select, .dialog textarea {
+  padding: 8px 10px; border-radius: 3px; border: 1px solid var(--linie); background: var(--weiss);
+  color: var(--tusche); font-size: 15px; resize: vertical;
+}
+.dialog-knoepfe { display: flex; gap: 8px; margin-top: 2px; }
+.abstand { flex: 1; }
+
+.plan-gross-fenster {
+  width: min(1100px, 100%); height: 100%; display: flex; flex-direction: column;
+  background: var(--weiss); border-radius: 4px; overflow: hidden;
+}
+.plan-gross-kopf { display: flex; align-items: center; gap: 16px; padding: 10px 14px 0 0; border-bottom: 1px solid var(--linie); }
+.plan-gross-kopf .geschosse { flex: 1; padding-bottom: 0; }
+.plan-gross-kopf .knopf { margin-bottom: 8px; }
+.plan-gross-flaeche { flex: 1; min-height: 0; }
+#plan-gross-rahmen .plan-punkt { width: 26px; height: 26px; margin: -13px 0 0 -13px; font-size: 12.5px; }
+#plan-gross-rahmen .plan-punkt.aktiv { width: 32px; height: 32px; margin: -16px 0 0 -16px; font-size: 14px; }
+
+/* ---------- Tablet und Handy ---------- */
+@media (max-width: 1100px) {
+  .leiste { grid-template-columns: minmax(0, 1fr) auto; }
+  .werkzeuge { grid-column: 1 / -1; justify-content: space-between; }
+}
+/* Handy hochkant: Bild oben, Plan und Räume darunter (gemeinsam scrollbar) */
+@media (max-width: 760px) {
+  html, body { height: 100dvh; }
+  body { flex-direction: column; }
+  #hauptbereich { order: 1; flex: 0 0 auto; height: 64dvh; }
+  #seitenleiste { order: 2; width: 100%; flex: 1 1 auto; min-height: 0; overflow-y: auto; border-right: 0; border-top: 1px solid var(--linie); }
+  .kopf { padding: 10px 14px 6px; }
+  .kopf h1 { font-size: 15px; }
+  .kopf p { display: none; }
+  .geschosse { padding: 0 14px 8px; }
+  .geschoss-knopf { padding: 9px 0 8px; }
+  #plan-klein-box { margin: 0 14px; height: 260px; }
+  .umschalter { padding: 12px 14px 2px; }
+  .liste { flex: none; overflow: visible; padding: 4px 6px 20px; }
+  .fuss { display: none; }
+  .leiste { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; padding: 8px 10px; }
+  .ort { grid-column: 1 / -1; }
+  .ort-nr { min-width: 34px; height: 34px; font-size: 16px; }
+  .ort-raum { font-size: 15.5px; }
+  .ort-detail { font-size: 12.5px; }
+  .blaettern { gap: 4px; }
+  .blaettern .knopf { padding: 0 12px; }
+  .position { min-width: 0; font-size: 13px; }
+  .werkzeuge { grid-column: auto; gap: 4px; }
+  .blaettern .knopf, .werkzeuge .knopf { min-height: 38px; }
+  #zoom-rein, #zoom-raus, #markierung-setzen { display: none; }
+  .bauteile { bottom: auto; top: 10px; left: 10px; width: calc(100% - 20px); }
+  .setz-hinweis { width: calc(100% - 20px); top: 10px; }
+  .eintrag { padding: 7px 8px; }
+}
+/* Handy quer: Bild möglichst groß, Seitenleiste schmal */
+@media (max-height: 520px) and (orientation: landscape) {
+  :root { --seite: 250px; }
+  .kopf p, #plan-klein-box, .fuss { display: none; }
+  .leiste { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; padding: 6px 10px; }
+  .werkzeuge { grid-column: auto; }
+  #zoom-rein, #zoom-raus, #markierung-setzen, #bauteile-knopf { display: none; }
+  .ort-detail { display: none; }
+  .ort-nr { min-width: 34px; height: 34px; font-size: 16px; }
+}
+.knopf-bewegung { display: inline-flex; align-items: center; gap: 6px; }
+.knopf-bewegung.an { background: var(--planblau); border-color: var(--planblau); color: var(--weiss); }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
