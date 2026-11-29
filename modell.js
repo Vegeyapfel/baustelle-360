@@ -415,9 +415,33 @@ export class Hausmodell {
   stop() { this.laeuft = false; }
 
   zeichne() {
+    this.obenAufraeumen();
     this.renderer.render(this.szene, this.kamera);
     this.labels.render(this.szene, this.kamera);
     // Punkte bleiben exakt auf ihrem Standort (kein Verschieben überlappender Schilder mehr)
+  }
+
+  // Blick von oben auf das ganze Haus: nur die Punkte der obersten Etage zeigen, die unteren
+  // liegen sonst alle übereinander. Je steiler der Blick, desto stärker werden sie ausgeblendet.
+  obenAufraeumen() {
+    const reihe = Object.keys(this.geschosse);
+    const oben = reihe[reihe.length - 1];
+    const polar = this.steuerung.getPolarAngle();                 // 0 = senkrecht von oben
+    const ganzesHaus = !this.fokus || this.fokus === 'alle';
+    const s = ganzesHaus ? Math.min(1, Math.max(0, (polar - 0.52) / (0.8 - 0.52))) : 1;  // unter 30° aus, ab 46° voll
+    if (s === this.obenFaktor) return;
+    this.obenFaktor = s;
+    for (const id of reihe) {
+      if (id === oben) continue;
+      const gruppe = this.geschosse[id];
+      const basis = gruppe.userData.labelDeckkraft ?? 1;
+      if (gruppe.userData.schild) gruppe.userData.schild.style.opacity = basis * s;
+      for (const pin of gruppe.children.filter((c) => c.userData.el)) {
+        pin.userData.el.style.opacity = basis * s;
+        pin.userData.el.style.pointerEvents = basis > 0.6 && s > 0.5 ? 'auto' : 'none';
+        pin.userData.kopf.parent.visible = s > 0.05;
+      }
+    }
   }
 
   // Nummernschilder, die sich auf dem Bildschirm überdecken, nach oben staffeln
@@ -474,6 +498,8 @@ export class Hausmodell {
     }
     gruppe.visible = wert > 0.01;
     const labelDeckkraft = wert < 0.5 ? 0 : wert;  // HTML-Beschriftungen werden nicht verdeckt: blasse Geschosse ganz ohne Nummern
+    gruppe.userData.labelDeckkraft = labelDeckkraft;
+    this.obenFaktor = null;   // Ausblenden bei Blick von oben beim nächsten Zeichnen neu anwenden
     if (gruppe.userData.schild) gruppe.userData.schild.style.opacity = labelDeckkraft;
     for (const pin of gruppe.children.filter((c) => c.userData.el)) {
       pin.userData.el.style.opacity = labelDeckkraft;
