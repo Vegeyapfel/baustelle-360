@@ -270,53 +270,53 @@ function wegpunkte(st) {
   const von = position(st);
   const i = indexVon(st.id);
   const sichtbar = new Set(st.sichtbar || []);
+  const abstandIndex = (n) => Math.abs(indexVon(n.id) - i);
+  const kandidaten = [];
   const tueren = new Map();   // Türwinkel -> { abstand, ziele[] }
-  const direkt = [];
-  const ergebnis = [];
   for (const n of nachbarn(st)) {
     const gleichesGeschoss = n.geschoss === st.geschoss;
     const abstand = planAbstand(von, position(n));
     // Ziel frei sichtbar: Bodenmarke genau dort, wo die Kamera beim nächsten Foto stand
-    if (offset !== null && gleichesGeschoss && sichtbar.has(n.nr) && abstand < 9) {
-      direkt.push({ n, abstand, winkel: planWinkel(von, position(n)), folge: Math.abs(indexVon(n.id) - i) === 1 });
+    if (offset !== null && gleichesGeschoss && sichtbar.has(n.nr) && abstand < 8) {
+      kandidaten.push({ n, yaw: normWinkel(offset + planWinkel(von, position(n))), d: Math.max(0.8, abstand), tuer: false });
       continue;
     }
     const t = tuerEintrag(st, n);
     if (t) {
-      const yaw = (t[0] - 180) * Math.PI / 180;
-      const eintrag = tueren.get(yaw) || { abstand: t[2] ?? null, ziele: [] };
-      eintrag.ziele.push(n);
-      tueren.set(yaw, eintrag);
-    } else if (offset !== null && gleichesGeschoss) {
-      const folge = Math.abs(indexVon(n.id) - i) === 1;
-      if (folge || abstand < 7) direkt.push({ n, abstand, winkel: planWinkel(von, position(n)), folge });
+      const yaw = normWinkel((t[0] - 180) * Math.PI / 180);
+      const e = tueren.get(yaw) || { abstand: t[2] ?? null, ziele: [] };
+      e.ziele.push(n);
+      tueren.set(yaw, e);
     }
   }
-  // Türen: Bodenmarke auf der Schwelle, Schilder darüber gestapelt
+  // Je Tür nur ein Schild: das Ziel, das in der Aufnahme-Reihenfolge am nächsten liegt
   for (const [yaw, { abstand, ziele }] of tueren) {
-    // Treppe in ein anderes Geschoss: nur Schild in Treppenrichtung, kein Bodenring
-    if (abstand && ziele.every((n) => n.geschoss === st.geschoss)) {
-      const d = Math.max(0.7, Math.min(abstand, 8));   // Schwelle (im Foto abgelesen bzw. Wandmitte)
-      ergebnis.push(bodenmarke(ziele[0], yaw, d));
-      const basis = -Math.atan(KAMERA_HOEHE / d) + 0.075;
-      ziele.forEach((n, k) => ergebnis.push(schild(n, yaw, basis + k * 0.11, true)));
-    } else {
-      ziele.forEach((n, k) => ergebnis.push(schild(n, yaw, -0.02 - k * 0.11, true)));
-    }
+    ziele.sort((a, b) => abstandIndex(a) - abstandIndex(b));
+    const n = ziele[0];
+    const boden = abstand && n.geschoss === st.geschoss ? Math.max(0.7, Math.min(abstand, 8)) : null;
+    kandidaten.push({ n, yaw, d: boden, tuer: true });
   }
-  // Direkte Wegpunkte: höchstens 6 insgesamt, keine zwei in fast gleicher Richtung
-  direkt.sort((a, b) => (b.folge - a.folge) || (a.abstand - b.abstand));
+  // Wichtigste zuerst: nächstes/vorheriges Foto, dann Türen, dann nahe Ziele.
+  // Pro Blickrichtung (±22°) nur ein Wegpunkt, insgesamt höchstens 5.
+  kandidaten.sort((a, b) => (Math.min(abstandIndex(a.n), 2) - Math.min(abstandIndex(b.n), 2))
+    || (b.tuer - a.tuer) || ((a.d ?? 99) - (b.d ?? 99)));
   const gewaehlt = [];
-  for (const k of direkt) {
-    if (gewaehlt.length + tueren.size >= 6) break;
-    if (gewaehlt.some((g) => Math.abs(normWinkel(g.winkel - k.winkel)) < 0.2)) continue;
+  const gezeigt = new Set();
+  for (const k of kandidaten) {
+    if (gewaehlt.length >= 5) break;
+    if (gezeigt.has(k.n.id)) continue;
+    if (gewaehlt.some((g) => Math.abs(normWinkel(g.yaw - k.yaw)) < 0.38)) continue;
     gewaehlt.push(k);
+    gezeigt.add(k.n.id);
   }
-  for (const { n, abstand, winkel } of gewaehlt) {
-    const yaw = normWinkel(offset + winkel);
-    const d = Math.max(0.8, Math.min(abstand, 9));
-    ergebnis.push(bodenmarke(n, yaw, d));
-    ergebnis.push(schild(n, yaw, -Math.atan(KAMERA_HOEHE / d) + 0.075, false));
+  const ergebnis = [];
+  for (const { n, yaw, d, tuer } of gewaehlt) {
+    if (d) {
+      ergebnis.push(bodenmarke(n, yaw, d));
+      ergebnis.push(schild(n, yaw, -Math.atan(KAMERA_HOEHE / (d + RING)) + 0.06, tuer));   // knapp über dem Ring
+    } else {
+      ergebnis.push(schild(n, yaw, -0.02, tuer));
+    }
   }
   return ergebnis;
 }
@@ -333,19 +333,20 @@ function schild(n, yaw, pitch, tuer) {
   };
 }
 
-// Ellipse auf dem Boden, perspektivisch richtig (Kreis mit 0,35 m Radius in Abstand d)
+// Ellipse auf dem Boden, perspektivisch richtig (Kreis mit RING Radius in Abstand d)
+const RING = 0.24;
 function bodenmarke(n, yaw, d) {
   const punkte = [];
-  for (let k = 0; k < 28; k++) {
-    const a = (k / 28) * Math.PI * 2;
-    const vor = d + 0.35 * Math.cos(a);
-    const seit = 0.35 * Math.sin(a);
+  for (let k = 0; k < 96; k++) {
+    const a = (k / 96) * Math.PI * 2;
+    const vor = d + RING * Math.cos(a);
+    const seit = RING * Math.sin(a);
     punkte.push([yaw + Math.atan2(seit, vor), -Math.atan(KAMERA_HOEHE / Math.hypot(vor, seit))]);
   }
   return {
     id: `nav-boden-${n.id}`,
     polygon: punkte,
-    svgStyle: { fill: 'rgba(255,255,255,0.28)', stroke: 'rgba(255,255,255,0.95)', strokeWidth: '2.5px' },
+    svgStyle: { fill: 'rgba(255,255,255,0.22)', stroke: 'rgba(255,255,255,0.95)', strokeWidth: '2px', strokeLinejoin: 'round' },
     className: 'bodenmarke',
     zIndex: 4,
     data: { ziel: n.id, yaw },
@@ -768,7 +769,7 @@ async function oeffneModell({ landung = false } = {}) {
   $('#modell-titel').textContent = daten.projekt;
   $('#modell-unter').textContent = `3D-Hausmodell mit ${standorte.length} Aufnahmestandorten`;
   if (!modell) {
-    const { Hausmodell } = await import('./modell.js?v=8a5164832e');
+    const { Hausmodell } = await import('./modell.js?v=946f95eac9');
     let waende = null;
     try { waende = await (await fetch('data/waende.json')).json(); } catch { /* ohne Wände */ }
     modell = new Hausmodell($('#modell-flaeche'), {
