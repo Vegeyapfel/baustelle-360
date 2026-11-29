@@ -296,7 +296,7 @@ function wegpunkte(st) {
   for (const [yaw, { abstand, ziele }] of tueren) {
     // Treppe in ein anderes Geschoss: nur Schild in Treppenrichtung, kein Bodenring
     if (abstand && ziele.every((n) => n.geschoss === st.geschoss)) {
-      const d = Math.max(0.7, Math.min(abstand + 0.15, 8));   // Mitte der Wanddicke
+      const d = Math.max(0.7, Math.min(abstand, 8));   // Schwelle (im Foto abgelesen bzw. Wandmitte)
       ergebnis.push(bodenmarke(ziele[0], yaw, d));
       const basis = -Math.atan(KAMERA_HOEHE / d) + 0.075;
       ziele.forEach((n, k) => ergebnis.push(schild(n, yaw, basis + k * 0.11, true)));
@@ -768,7 +768,7 @@ async function oeffneModell({ landung = false } = {}) {
   $('#modell-titel').textContent = daten.projekt;
   $('#modell-unter').textContent = `3D-Hausmodell mit ${standorte.length} Aufnahmestandorten`;
   if (!modell) {
-    const { Hausmodell } = await import('./modell.js?v=0e167c20c9');
+    const { Hausmodell } = await import('./modell.js?v=8a5164832e');
     let waende = null;
     try { waende = await (await fetch('data/waende.json')).json(); } catch { /* ohne Wände */ }
     modell = new Hausmodell($('#modell-flaeche'), {
