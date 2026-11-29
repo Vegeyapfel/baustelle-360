@@ -417,7 +417,7 @@ export class Hausmodell {
   zeichne() {
     this.renderer.render(this.szene, this.kamera);
     this.labels.render(this.szene, this.kamera);
-    this.entzerren();
+    // Punkte bleiben exakt auf ihrem Standort (kein Verschieben überlappender Schilder mehr)
   }
 
   // Nummernschilder, die sich auf dem Bildschirm überdecken, nach oben staffeln
