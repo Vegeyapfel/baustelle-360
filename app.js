@@ -276,8 +276,10 @@ function wegpunkte(st) {
   for (const n of nachbarn(st)) {
     const gleichesGeschoss = n.geschoss === st.geschoss;
     const abstand = planAbstand(von, position(n));
-    // Ziel frei sichtbar: Bodenmarke genau dort, wo die Kamera beim nächsten Foto stand
-    if (offset !== null && gleichesGeschoss && sichtbar.has(n.nr) && abstand < 8) {
+    // Tür, die im Foto ausdrücklich zu diesem Ziel vermessen wurde, hat Vorrang
+    const explizit = (st.tueren || []).some(([, ziele]) => ziele.includes(n.nr));
+    // Ziel frei sichtbar (breiter Korridor ohne Wand): Bodenmarke genau dort, wo die Kamera beim nächsten Foto stand
+    if (!explizit && offset !== null && gleichesGeschoss && sichtbar.has(n.nr) && abstand < 8) {
       kandidaten.push({ n, yaw: normWinkel(offset + planWinkel(von, position(n))), d: Math.max(0.8, abstand), tuer: false });
       continue;
     }
@@ -293,7 +295,9 @@ function wegpunkte(st) {
   for (const [yaw, { abstand, ziele }] of tueren) {
     ziele.sort((a, b) => abstandIndex(a) - abstandIndex(b));
     const n = ziele[0];
-    const boden = abstand && n.geschoss === st.geschoss ? Math.max(0.7, Math.min(abstand, 8)) : null;
+    // Kein Bodenring bei Treppen (anderes Geschoss), Schacht-Nahaufnahmen und Wegen ins Treppenhaus
+    const boden = abstand && n.geschoss === st.geschoss && !/Schacht/.test(n.raum) && n.wohnung === st.wohnung
+      ? Math.max(0.7, Math.min(abstand, 8)) : null;
     kandidaten.push({ n, yaw, d: boden, tuer: true });
   }
   // Wichtigste zuerst: nächstes/vorheriges Foto, dann Türen, dann nahe Ziele.
@@ -321,11 +325,18 @@ function wegpunkte(st) {
   return ergebnis;
 }
 
+// Andere Wohnung: der Weg führt durchs Treppenhaus – das steht auf dem Schild statt eines fremden Raumnamens
+function schildText(n) {
+  const hier = standorte[aktuell];
+  if (n.wohnung !== hier.wohnung) return `Treppenhaus · ${wohnung(n.wohnung).name || geschoss(n.geschoss).kurz}`;
+  return kurzRaum(n) + (n.geschoss !== hier.geschoss ? ` · ${geschoss(n.geschoss).kurz}` : '');
+}
+
 function schild(n, yaw, pitch, tuer) {
   return {
     id: `nav-${n.id}`,
     position: { yaw, pitch },
-    html: `<div class="wegpunkt${tuer ? ' wegpunkt-tuer' : ''}"><span class="wegpunkt-nr">${n.nr}</span><span class="wegpunkt-text">${esc(kurzRaum(n))}${n.geschoss !== standorte[aktuell].geschoss ? ` · ${esc(geschoss(n.geschoss).kurz)}` : ''}</span></div>`,
+    html: `<div class="wegpunkt${tuer ? ' wegpunkt-tuer' : ''}"><span class="wegpunkt-nr">${n.nr}</span><span class="wegpunkt-text">${esc(schildText(n))}</span></div>`,
     size: { width: 190, height: 40 },
     anchor: 'center center',
     zIndex: 6,
@@ -769,7 +780,7 @@ async function oeffneModell({ landung = false } = {}) {
   $('#modell-titel').textContent = daten.projekt;
   $('#modell-unter').textContent = `3D-Hausmodell mit ${standorte.length} Aufnahmestandorten`;
   if (!modell) {
-    const { Hausmodell } = await import('./modell.js?v=839f07d661');
+    const { Hausmodell } = await import('./modell.js?v=05ed44e6fd');
     let waende = null;
     try { waende = await (await fetch('data/waende.json')).json(); } catch { /* ohne Wände */ }
     modell = new Hausmodell($('#modell-flaeche'), {
