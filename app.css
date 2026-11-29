@@ -282,8 +282,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .wegpunkt:hover .wegpunkt-nr { background: var(--weiss); color: var(--planblau); }
 .wegpunkt-tuer .wegpunkt-text::after { content: " ›"; color: var(--planblau); }
 .wegpunkt-tuer:hover .wegpunkt-text::after { color: var(--weiss); }
-.bodenmarke { cursor: pointer; shape-rendering: geometricPrecision; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .55)); }
-.bodenmarke:hover { fill: rgba(31, 95, 174, .6) !important; }
+.bodenmarke {
+  cursor: pointer; shape-rendering: geometricPrecision;
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, .8)) drop-shadow(0 1px 5px rgba(0, 0, 0, .55));
+  animation: ring-puls 2.4s ease-in-out infinite;
+}
+.bodenmarke:hover { fill: rgba(31, 95, 174, .75) !important; animation: none; }
+@keyframes ring-puls { 0%, 100% { fill-opacity: 1; } 50% { fill-opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .bodenmarke { animation: none; } }
 
 /* Markierungen im Panorama */
 .mk {

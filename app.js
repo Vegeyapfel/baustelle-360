@@ -346,7 +346,7 @@ function bodenmarke(n, yaw, d) {
   return {
     id: `nav-boden-${n.id}`,
     polygon: punkte,
-    svgStyle: { fill: 'rgba(255,255,255,0.22)', stroke: 'rgba(255,255,255,0.95)', strokeWidth: '2px', strokeLinejoin: 'round' },
+    svgStyle: { fill: 'rgba(31,95,174,0.42)', stroke: '#ffffff', strokeWidth: '3.5px', strokeLinejoin: 'round' },
     className: 'bodenmarke',
     zIndex: 4,
     data: { ziel: n.id, yaw },
@@ -769,7 +769,7 @@ async function oeffneModell({ landung = false } = {}) {
   $('#modell-titel').textContent = daten.projekt;
   $('#modell-unter').textContent = `3D-Hausmodell mit ${standorte.length} Aufnahmestandorten`;
   if (!modell) {
-    const { Hausmodell } = await import('./modell.js?v=946f95eac9');
+    const { Hausmodell } = await import('./modell.js?v=839f07d661');
     let waende = null;
     try { waende = await (await fetch('data/waende.json')).json(); } catch { /* ohne Wände */ }
     modell = new Hausmodell($('#modell-flaeche'), {
